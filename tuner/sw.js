@@ -1,4 +1,4 @@
-const CACHE_NAME = 'tuner-phone-v17-compact-controls';
+const CACHE_NAME = 'tuner-phone-v18-play-portrait';
 const APP_SHELL = ['./', './index.html', './manifest.webmanifest', './icon.svg', './sw.js'];
 
 self.addEventListener('install', event => {
