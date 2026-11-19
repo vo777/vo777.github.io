@@ -65,11 +65,11 @@ button:focus-visible { outline: 3px solid white; outline-offset: 2px; }
   <div class="reference"><div class="reference-main"><div class="reference-data"><button id="referenceNote" type="button" aria-pressed="false" title="Click to lock scale">C3</button><button id="referenceHz" type="button" aria-pressed="false" title="Click to lock scale">130.8 Hz</button></div><button id="playReference" class="reference-play" type="button" aria-label="Play reference note for one second" title="Play reference note for one second">Play</button></div><button id="referenceHint" type="button" aria-pressed="false">Click to lock scale</button></div>
   <div id="cross" hidden aria-hidden="true"></div>
   <div class="controls"><button id="start">Start</button><button id="stop" disabled>Stop</button><span id="status" role="status">Ready</span><span id="micLevel" hidden></span></div>
-<span id="version">Phone v19</span><div id="error" role="alert"></div>
+<span id="version">Phone v20</span><div id="error" role="alert"></div>
 </main>
 <script>
 'use strict';
-const PHONE_VERSION = 19;
+const PHONE_VERSION = 20;
 const DEFAULT_ANALYSIS_GAIN = 20; // Used until this device has a stored noise-floor estimate.
 const CALIBRATION_STORAGE_KEY = 'vocalTrainerMicCalibration.v1';
 const CALIBRATION_INTERVAL_MS = 1000, CALIBRATION_PERSIST_INTERVAL_MS = 60000;
@@ -178,7 +178,10 @@ async function playReferenceNote() {
   const frequency=midiToHz(targetMidi);
   try {
     if (!referenceAudioContext || referenceAudioContext.state==='closed') referenceAudioContext=new AudioContext();
-    await referenceAudioContext.resume();
+    let resumeTimeout;
+    await Promise.race([referenceAudioContext.resume(),new Promise((_,reject)=>{resumeTimeout=setTimeout(()=>reject(new Error('Audio did not start. Tap Play again.')),1500);})]);
+    clearTimeout(resumeTimeout);
+    if(referenceAudioContext.state!=='running') throw new Error('Audio is not running. Tap Play again.');
     if (referenceOscillator) { try {referenceOscillator.stop();} catch (_) {} referenceOscillator.disconnect();referenceOscillator=null; }
     clearTimeout(referencePlayTimer);
     const now=referenceAudioContext.currentTime,oscillator=referenceAudioContext.createOscillator(),gain=referenceAudioContext.createGain();
@@ -384,9 +387,7 @@ function endPointer(event) {
 els.indicator.addEventListener('pointerup',endPointer);els.indicator.addEventListener('pointercancel',endPointer);els.indicator.addEventListener('lostpointercapture',endPointer);
 els.indicator.addEventListener('keydown',event=>{if(event.target.closest('button')) return;if(event.key==='ArrowLeft' || event.key==='ArrowRight') {event.preventDefault();setReference(targetMidi+(event.key==='ArrowRight'?1:-1));}});
 els.start.addEventListener('click',start);els.stop.addEventListener('click',stop);
-let playPointerTime=-Infinity;
-els.playReference.addEventListener('pointerdown',event=>{event.preventDefault();event.stopPropagation();playPointerTime=performance.now();playReferenceNote();});
-els.playReference.addEventListener('click',event=>{event.stopPropagation();if(performance.now()-playPointerTime>700) playReferenceNote();});
+els.playReference.addEventListener('click',event=>{event.stopPropagation();playReferenceNote();});
 window.addEventListener('pagehide',stop);new ResizeObserver(resize).observe(els.indicator);
 document.addEventListener('visibilitychange',()=>{if(document.hidden && (running||starting)) stop();});
 if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('./sw.js',{scope:'./'}).catch(()=>{});

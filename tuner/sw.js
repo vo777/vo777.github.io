@@ -1,4 +1,4 @@
-const CACHE_NAME = 'tuner-phone-v19-play-hit-area';
+const CACHE_NAME = 'tuner-phone-v20-play-audio-recovery';
 const APP_SHELL = ['./', './index.html', './manifest.webmanifest', './icon.svg', './sw.js'];
 
 self.addEventListener('install', event => {
