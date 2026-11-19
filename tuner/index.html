@@ -27,11 +27,16 @@ html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; overscroll-
 .tick.center::after { color: #a7f3d0; font-weight: 800; }
 .tick.open-string::after { font-weight: 700; text-decoration: underline; text-underline-offset: 2px; }
 .reference { position: absolute; top: calc(12px + env(safe-area-inset-top)); left: calc(12px + env(safe-area-inset-left)); pointer-events: none; text-shadow: 0 2px 5px #11152daa; }
+.reference-main { display: flex; align-items: center; gap: 10px; }
+.reference-data { display: flex; flex-direction: column; align-items: flex-start; }
 #referenceNote, #referenceHz, #referenceHint { display: block; min-width: 0; min-height: 0; border: 0; border-radius: 0; padding: 0; background: transparent; color: #eef2ff; pointer-events: auto; touch-action: manipulation; text-align: left; text-shadow: inherit; cursor: pointer; }
 #referenceNote { font-size: clamp(48px, 10vw, 80px); line-height: 1; font-weight: 800; letter-spacing: -.06em; }
 #referenceNote.locked::after { content: ' 🔒'; font-size: .35em; vertical-align: top; letter-spacing: 0; }
 #referenceHz { margin-top: 5px; font: 400 clamp(20px, 4vw, 28px)/1.2 system-ui; font-variant-numeric: tabular-nums; }
 #referenceHint { margin-top: 5px; font: 400 12px/1.2 system-ui; white-space: nowrap; }
+.reference-play { min-width: 56px; min-height: 40px; border: 1px solid #a7f3d077; border-radius: 10px; padding: 7px 12px; color: #a7f3d0; background: #11152d88; font: 700 14px system-ui; text-shadow: none; cursor: pointer; pointer-events: auto; touch-action: manipulation; }
+.reference-play:focus-visible { outline: 3px solid white; outline-offset: 2px; }
+.reference-play:disabled { opacity: .7; cursor: default; }
 .controls { position: absolute; top: calc(12px + env(safe-area-inset-top)); right: calc(12px + env(safe-area-inset-right)); display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; max-width: 155px; }
 button { min-width: 60px; min-height: 44px; border: 1px solid #ffffff35; border-radius: 10px; padding: 8px 12px; font: 700 15px system-ui; cursor: pointer; }
 #start { color: #11152d; background: #a7f3d0; }
@@ -49,20 +54,20 @@ button:focus-visible { outline: 3px solid white; outline-offset: 2px; }
 #cross::before { height: 22px; width: 2px; }
 #cross::after { width: 22px; height: 2px; }
 [hidden] { display: none !important; }
-@media (orientation: landscape) { .reference { display: flex; flex-wrap: wrap; align-items: baseline; gap: 12px; } #referenceHz { margin: 0; } #referenceHint { flex-basis: 100%; margin-top: -8px; } }
+@media (orientation: landscape) { .reference { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; } .reference-data { flex-direction: row; align-items: baseline; gap: 12px; } #referenceHz { margin: 0; } #referenceHint { flex-basis: 100%; margin-top: -8px; } }
 </style>
 </head>
 <body>
 <main id="indicator" aria-label="Pitch and volume. Drag horizontally to change reference." tabindex="0">
   <div id="ticks" aria-hidden="true"></div><canvas id="trail" aria-hidden="true"></canvas>
-  <div class="reference"><button id="referenceNote" type="button" aria-pressed="false" title="Click to lock scale">C3</button><button id="referenceHz" type="button" aria-pressed="false" title="Click to lock scale">130.8 Hz</button><button id="referenceHint" type="button" aria-pressed="false">Click to lock scale</button></div>
+  <div class="reference"><div class="reference-main"><div class="reference-data"><button id="referenceNote" type="button" aria-pressed="false" title="Click to lock scale">C3</button><button id="referenceHz" type="button" aria-pressed="false" title="Click to lock scale">130.8 Hz</button></div><button id="playReference" class="reference-play" type="button" aria-label="Play reference note for one second" title="Play reference note for one second">Play</button></div><button id="referenceHint" type="button" aria-pressed="false">Click to lock scale</button></div>
   <div id="cross" hidden aria-hidden="true"></div>
   <div class="controls"><button id="start">Start</button><button id="stop" disabled>Stop</button><span id="status" role="status">Ready</span><span id="micLevel" hidden></span></div>
-<span id="version">Phone v14</span><div id="error" role="alert"></div>
+<span id="version">Phone v16</span><div id="error" role="alert"></div>
 </main>
 <script>
 'use strict';
-const PHONE_VERSION = 14;
+const PHONE_VERSION = 16;
 const DEFAULT_ANALYSIS_GAIN = 20; // Used until this device has a stored noise-floor estimate.
 const CALIBRATION_STORAGE_KEY = 'vocalTrainerMicCalibration.v1';
 const CALIBRATION_INTERVAL_MS = 1000, CALIBRATION_PERSIST_INTERVAL_MS = 60000;
@@ -73,10 +78,11 @@ const PITCH_RMS_GATE = .005, MIN_PITCH_HZ = 55, MAX_PITCH_HZ = 700, MAX_SUPPORTE
 const NOTE_NAMES = ['C','C♯','D','D♯','E','F','F♯','G','G♯','A','A♯','B'];
 const OPEN_GUITAR_STRING_MIDI = new Set([40,45,50,55,59,64]); // E2, A2, D3, G3, B3, E4
 const $ = id => document.getElementById(id);
-const els = { indicator: $('indicator'), ticks: $('ticks'), canvas: $('trail'), cross: $('cross'), note: $('referenceNote'), hz: $('referenceHz'), hint: $('referenceHint'), start: $('start'), stop: $('stop'), status: $('status'), micLevel: $('micLevel'), error: $('error') };
+const els = { indicator: $('indicator'), ticks: $('ticks'), canvas: $('trail'), cross: $('cross'), note: $('referenceNote'), hz: $('referenceHz'), hint: $('referenceHint'), playReference: $('playReference'), start: $('start'), stop: $('stop'), status: $('status'), micLevel: $('micLevel'), error: $('error') };
 const paint = els.canvas.getContext('2d');
 let targetMidi = 48, running = false, starting = false, lifecycle = 0, raf = 0;
 let audioContext = null, stream = null, micSource = null, microphoneGain = null, silentOutput = null, analyser = null, pitchAnalyser = null, highpass = null, lowpass = null;
+let referenceAudioContext = null, referenceOscillator = null, referencePlayTimer = 0;
 let volumeBuffer, pitchBuffer, volumeRms = 0, stableHz = 0, stableAt = 0, stableBoundary = false, lastInputAt = null, candidate = null, history = [];
 let referenceCandidate = null, referenceLocked = false, drag = null, pinch = null, scaleAnimation = 0;
 let displaySemitones = DISPLAY_SEMITONES, lastCrossCents = null, lastTap = null;
@@ -152,6 +158,8 @@ function setReference(midi) {
 function buildTicks() {
   els.note.textContent=noteName(targetMidi); els.note.setAttribute('aria-pressed',String(referenceLocked)); els.note.classList.toggle('locked',referenceLocked);
   els.hz.textContent=midiToHz(targetMidi).toFixed(1)+' Hz';
+  els.playReference.setAttribute('aria-label',`Play ${noteName(targetMidi)}, ${midiToHz(targetMidi).toFixed(1)} hertz, for one second`);
+  els.playReference.title=`Play ${noteName(targetMidi)} (${midiToHz(targetMidi).toFixed(1)} Hz) for one second`;
   const lockLabel=referenceLocked?'Click to unlock scale':'Click to lock scale';
   for(const control of [els.note,els.hz,els.hint]) {control.setAttribute('aria-pressed',String(referenceLocked));control.title=lockLabel;}
   els.hint.textContent=lockLabel;
@@ -161,6 +169,23 @@ function buildTicks() {
     tick.className='tick'+(natural?' natural':'')+(OPEN_GUITAR_STRING_MIDI.has(midi)?' open-string':'')+(step===0?' center':''); tick.style.left=((step+displaySemitones)/(2*displaySemitones)*100)+'%'; tick.style.opacity=Math.abs(step)<=displaySemitones?1:0;
     if (natural) tick.dataset.label=noteName(midi); else delete tick.dataset.label;
   }
+}
+async function playReferenceNote() {
+  if (els.playReference.disabled) return;
+  const frequency=midiToHz(targetMidi);
+  try {
+    if (!referenceAudioContext || referenceAudioContext.state==='closed') referenceAudioContext=new AudioContext();
+    await referenceAudioContext.resume();
+    if (referenceOscillator) { try {referenceOscillator.stop();} catch (_) {} referenceOscillator.disconnect();referenceOscillator=null; }
+    clearTimeout(referencePlayTimer);
+    const now=referenceAudioContext.currentTime,oscillator=referenceAudioContext.createOscillator(),gain=referenceAudioContext.createGain();
+    oscillator.type='triangle';oscillator.frequency.setValueAtTime(frequency,now);
+    gain.gain.setValueAtTime(0,now);gain.gain.linearRampToValueAtTime(.35,now+.015);gain.gain.setValueAtTime(.35,now+.94);gain.gain.linearRampToValueAtTime(0,now+1);
+    oscillator.connect(gain).connect(referenceAudioContext.destination);referenceOscillator=oscillator;els.playReference.disabled=true;els.playReference.textContent='Playing';
+    oscillator.onended=()=>{oscillator.disconnect();gain.disconnect();if(referenceOscillator===oscillator)referenceOscillator=null;};
+    oscillator.start(now);oscillator.stop(now+1);
+    referencePlayTimer=setTimeout(()=>{els.playReference.disabled=false;els.playReference.textContent='Play';},1000);
+  } catch(error) { clearTimeout(referencePlayTimer);els.playReference.disabled=false;els.playReference.textContent='Play';els.error.textContent=`Could not play the reference note: ${error.message}`; }
 }
 function redrawTrail() {
   paint.clearRect(0,0,width,height);
@@ -355,7 +380,7 @@ function endPointer(event) {
 }
 els.indicator.addEventListener('pointerup',endPointer);els.indicator.addEventListener('pointercancel',endPointer);els.indicator.addEventListener('lostpointercapture',endPointer);
 els.indicator.addEventListener('keydown',event=>{if(event.target.closest('button')) return;if(event.key==='ArrowLeft' || event.key==='ArrowRight') {event.preventDefault();setReference(targetMidi+(event.key==='ArrowRight'?1:-1));}});
-els.start.addEventListener('click',start);els.stop.addEventListener('click',stop);
+els.start.addEventListener('click',start);els.stop.addEventListener('click',stop);els.playReference.addEventListener('click',playReferenceNote);
 window.addEventListener('pagehide',stop);new ResizeObserver(resize).observe(els.indicator);
 document.addEventListener('visibilitychange',()=>{if(document.hidden && (running||starting)) stop();});
 if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('./sw.js',{scope:'./'}).catch(()=>{});
