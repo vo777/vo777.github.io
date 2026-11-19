@@ -1,4 +1,4 @@
-const CACHE_NAME = 'tuner-phone-v16-play-audible';
+const CACHE_NAME = 'tuner-phone-v17-compact-controls';
 const APP_SHELL = ['./', './index.html', './manifest.webmanifest', './icon.svg', './sw.js'];
 
 self.addEventListener('install', event => {
