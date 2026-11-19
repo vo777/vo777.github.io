@@ -1,4 +1,4 @@
-const CACHE_NAME = 'tuner-phone-v18-play-portrait';
+const CACHE_NAME = 'tuner-phone-v19-play-hit-area';
 const APP_SHELL = ['./', './index.html', './manifest.webmanifest', './icon.svg', './sw.js'];
 
 self.addEventListener('install', event => {
