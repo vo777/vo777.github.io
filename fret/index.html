@@ -40,10 +40,12 @@ small{display:block;font-size:12px;font-weight:600;letter-spacing:.08em;text-tra
 .cell{display:grid;place-items:center;position:relative;padding:0;background:none;border:none;border-radius:6px;min-width:0}
 .cell:before{content:"";height:var(--weight);width:100%;position:absolute;background:linear-gradient(#fff,#a8b0b4 65%,#757c80);box-shadow:0 2px 3px #0009}
 .muted:before{opacity:.32}
-.cell:enabled:hover{background:#46e2c333}
+.cell:not(.muted):enabled:hover{background:#46e2c333}
+.cell.muted:enabled:hover{filter:none}
 .cell span{position:absolute;display:grid;place-items:center;font-size:clamp(12px,2vw,21px);font-weight:750;border-radius:50%;width:min(85%,46px);max-height:95%;aspect-ratio:1}
 .open span:not(:empty){background:#1c2a31;color:#b5c3cb}
 .active{background:#39dfbb15}
+.active:before{background:var(--mint);min-height:3px;box-shadow:0 0 8px #46e2c377}
 .active span:not(:empty),.target span{background:var(--mint);color:#08251e;box-shadow:0 0 0 4px #46e2c329}
 .bad,.cell.bad span,#answers .bad{background:#813a42;color:white}
 .cell.good span,#answers .good{background:#6df09d;color:#092918}
@@ -273,7 +275,8 @@ function practiceBoard(){
  const neck=$('neck');board(neck);
  for(const p of positions){
  const active=goal&&!mode&&p.s===goal.s;
- const c=cell(neck,p,mode||!goal?'div':'button',(!data.use.includes(p.s)?' muted':'')+(!p.f?' open':'')+(active?' active':''));
+ const muted=goal&&!mode?!active:!data.use.includes(p.s);
+ const c=cell(neck,p,mode||!goal?'div':'button',(muted?' muted':'')+(!p.f?' open':'')+(active?' active':''));
  c.setAttribute('aria-label',label(p));
  const mark=add(c,'span','');
  if(mode&&p===goal){mark.textContent='?';c.classList.add('target');c.setAttribute('aria-label','Question at '+label(p))}
