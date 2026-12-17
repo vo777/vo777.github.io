@@ -60,6 +60,8 @@ small{display:block;font-size:12px;font-weight:600;letter-spacing:.08em;text-tra
 .box{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:24px;margin:20px 0}
 .row{padding:16px 0}
 .row+.row{border-top:1px solid var(--line)}
+#settings label{justify-content:flex-end;text-align:right;gap:8px}
+#settings label input{margin:0}
 #strings{display:grid;grid-template-columns:repeat(6,1fr);gap:6px;margin:18px 0}
 #strings button{padding:14px 0}
 #strings [aria-pressed=true]{background:var(--mint);color:#09251e}
@@ -240,7 +242,7 @@ const dots=[3,5,7,9,12], frets=Array.from({length:13},(_,f)=>f);
 const positions=Array.from({length:78},(_,i)=>({i,s:Math.floor(i/13),f:i%13,n:(tuning[Math.floor(i/13)]+i%13)%12}));
 const label=p=>strings[p.s]+' · '+(p.f?'fret '+p.f:'open');
 const key='fretTrainer.v1';
-const defaults=()=>({use:[4,5],sharp:false,dots:false,sound:true,autoAdvance:false,adaptive:true,twoChoices:true});
+const defaults=()=>({use:[4,5],sharp:false,dots:false,sound:true,autoAdvance:true,adaptive:true,twoChoices:true});
 let data={...defaults(),stats:[{},{}]};
 function storageWarning(){$('storage').textContent='Browser storage unavailable. Progress is kept only while this page stays open.'}
 try{Object.assign(data,JSON.parse(localStorage.getItem(key)))}catch{storageWarning()}
