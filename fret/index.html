@@ -1,0 +1,407 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>FretTrainer</title>
+<meta name="theme-color" content="#0d1418">
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="apple-touch-icon" href="./icon-192.png">
+<link rel="icon" href="./icon-192.png">
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;--mint:#46e2c3;--dim:#a2b4bd;--line:#304049;--panel:#172127}
+body{margin:0;background:#0d1418;color:#f3f8fa;font:16px system-ui,sans-serif}
+header,main{width:min(94%,1220px);margin:auto}
+header,nav,.row,.legend{display:flex;align-items:center;justify-content:space-between;gap:12px}
+header{padding:22px 0;border-bottom:1px solid var(--line)}
+.brand{display:flex;align-items:center;font-size:23px;letter-spacing:-1px;font-weight:800}
+svg{width:35px;margin-right:9px}
+b,em{color:var(--mint);font-style:normal}
+button,select{font:inherit;font-weight:650;color:inherit;background:#233039;border:1px solid #384951;border-radius:12px;padding:13px 20px;cursor:pointer;touch-action:manipulation}
+button:enabled:hover{filter:brightness(1.23)}
+button:focus-visible{outline:3px solid white;z-index:3}
+button:disabled{cursor:default}
+nav button{background:none;color:var(--dim);border-color:transparent;padding:11px 16px}
+nav button[aria-pressed=true]{background:#173731;color:var(--mint);border-color:#25564c}
+.challenge>div{grid-column:2}
+.challenge{display:grid;grid-template-columns:1fr 2fr 1fr;align-items:center;text-align:center;margin:4vh 0}
+h1{font-size:clamp(24px,3vw,40px);margin:0;letter-spacing:-.04em}
+p,small,.numbers,.legend{color:var(--dim)}
+p{margin:6px 0}
+
+small{display:block;font-size:12px;font-weight:600;letter-spacing:.08em;text-transform:uppercase}
+#next{justify-self:end;background:var(--mint);color:#09211f;border:none}
+#next:disabled{background:#202c32;color:#899aa3}
+.grid{display:grid;grid-template-columns:repeat(13,1fr);text-align:center}
+.neck{grid-template-rows:repeat(6,1fr);height:clamp(246px,42vh,420px);background:linear-gradient(#161719,#292422,#171819);border-radius:10px;overflow:hidden;position:relative;box-shadow:0 12px 32px #0004}
+.wire{border-right:3px solid #a39986;box-shadow:inset -2px 0 #544d44;grid-row:1/7;position:relative}
+.nut{background:#111a1f;border-right:7px solid #e1d6ba}
+.dot{z-index:4;pointer-events:none;position:absolute;left:50%;transform:translate(-50%,-50%);width:clamp(8px,1.25vw,16px);aspect-ratio:1;background:#e4e7dd;border-radius:50%;box-shadow:0 0 0 2px #0004}
+.cell{display:grid;place-items:center;position:relative;padding:0;background:none;border:none;border-radius:6px;min-width:0}
+.cell:before{content:"";height:var(--weight);width:100%;position:absolute;background:linear-gradient(#fff,#a8b0b4 65%,#757c80);box-shadow:0 2px 3px #0009}
+.muted:before{opacity:.32}
+.cell:enabled:hover{background:#46e2c333}
+.cell span{position:absolute;display:grid;place-items:center;font-size:clamp(12px,2vw,21px);font-weight:750;border-radius:50%;width:min(85%,46px);max-height:95%;aspect-ratio:1}
+.open span:not(:empty){background:#1c2a31;color:#b5c3cb}
+.active{background:#39dfbb15}
+.active span:not(:empty),.target span{background:var(--mint);color:#08251e;box-shadow:0 0 0 4px #46e2c329}
+.bad,.cell.bad span,#answers .bad{background:#813a42;color:white}
+.cell.good span,#answers .good{background:#6df09d;color:#092918}
+.numbers{margin:12px 0;font-size:14px}
+#answers{display:grid;grid-template-columns:repeat(7,1fr);gap:8px;margin:16px auto;max-width:960px}
+#answers.chromatic{grid-template-columns:repeat(6,1fr)}
+#answers.pair{grid-template-columns:repeat(2,1fr);max-width:640px}
+#practice.ear #answers.pair button{font-size:24px}
+#answers button{padding:12px 0;font-size:20px}
+#feedback{text-align:center;min-height:26px;font-weight:600}
+.panel{max-width:760px;margin:5vh auto}
+.box{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:24px;margin:20px 0}
+.row{padding:16px 0}
+.row+.row{border-top:1px solid var(--line)}
+#strings{display:grid;grid-template-columns:repeat(6,1fr);gap:6px;margin:18px 0}
+#strings button{padding:14px 0}
+#strings [aria-pressed=true]{background:var(--mint);color:#09251e}
+input{accent-color:var(--mint);width:24px;height:24px;flex:none}
+#map{min-height:240px}
+#results .box{padding:16px}
+#results .box>div:last-child{text-align:right}
+#map .cell span{max-height:55%;width:min(95%,52px);font-size:clamp(10px,1.5vw,17px);border-radius:20px;aspect-ratio:auto;height:38px}
+.reset{margin:18px 0;color:#ffbbb5}
+.legend{justify-content:center;font-size:14px}
+.legend i{width:150px;height:9px;background:linear-gradient(90deg,#5be48a,#f3d168,#f37171);border-radius:8px}
+#detail{text-align:center;margin:18px auto}
+#storage{text-align:center;color:#ffcf88}
+[hidden]{display:none!important}
+@media(max-width:800px){
+header{flex-direction:column;padding:12px 0}
+nav{gap:2px;width:100%}nav button{font-size:13px;padding:10px 3px;flex:auto}
+.challenge{grid-template-columns:1fr 2.6fr 1fr;margin:20px 0}
+small{font-size:10px}
+#next,select{padding:10px;font-size:14px}
+p{font-size:14px}.wire{border-right-width:2px;box-shadow:none}.nut{border-right-width:4px}
+.box{padding:12px}#answers{gap:4px}#answers.chromatic button{font-size:14px}
+}
+@media(max-height:540px) and (orientation:landscape){
+.brand{display:none}header{padding:0;justify-content:center}nav button{padding:5px 10px}
+.challenge{margin:5px 0}h1{font-size:22px}p{margin:0;font-size:13px}
+.neck{height:max(150px,calc(100dvh - 194px))}
+.numbers,#answers{margin:4px auto}#answers button{padding:5px;font-size:15px}
+.cell span{width:26px}#next{padding:8px 14px}
+}
+#full{padding:6px 10px;font-size:21px}
+#replay{justify-self:start;padding:10px}
+#prompt.playable{cursor:pointer}
+#practice.ear .neck,#practice.ear .numbers{display:none}
+#practice.ear .challenge{margin:clamp(20px,12vh,110px) 0}
+#practice.ear #answers button{padding:22px 0}
+@media(max-width:1080px){
+header{display:grid;grid-template-columns:1fr auto;gap:4px;padding:6px 0}
+.brand{display:none}nav{gap:2px}nav button{padding:8px 2px;flex:1;font-size:13px}
+}
+@media(max-width:560px){
+nav button{font-size:11px}#full{padding:5px}
+#replay{padding:8px 4px;font-size:13px}
+}
+@media(max-height:540px){
+#practice.ear .challenge{margin:16px 0}
+#practice.ear #answers button{padding:10px 0}
+}
+</style>
+<header>
+<div class="brand"><svg viewBox="0 0 40 42" aria-hidden="true"><path fill="#46e2c3" d="M2 10 C5 -2 35 -2 38 10 Q40 21 24 38 Q20 42 16 38 Q0 21 2 10"/><path stroke="#0d1418" stroke-width="3" stroke-linecap="round" d="M12 12h16M14 18h12M17 24h6"/></svg>Fret<b>Trainer</b></div>
+<nav><button>Find that note</button><button>Name that note</button><button>Ear training</button><button>Settings</button><button>Results</button></nav>
+<button id="full" aria-label="Fullscreen" title="Fullscreen">⛶</button>
+</header>
+<main>
+<section id="practice">
+<div class="challenge">
+<button id="replay" hidden>↻ Replay</button>
+
+<div><h1 id="prompt"></h1><p id="hint"></p></div>
+<button id="next">Next →</button>
+</div>
+<div class="grid neck" id="neck"></div>
+<div class="grid numbers"></div>
+<div id="answers"></div>
+<div id="feedback" role="status"></div>
+</section>
+<section class="panel" id="settings" hidden>
+<h1>Settings</h1>
+<div class="box"><strong>Practice strings</strong><p>Choose at least one string, from thickest to thinnest.</p>
+<div id="strings"></div>
+<label class="row"><span>Include sharps and flats<p>Practice all twelve notes, including pairs like C♯ and D♭.</p></span><input type="checkbox" id="sharp"></label>
+<label class="row"><span>Only use frets with dots<p>Limit questions to frets 3, 5, 7, 9 and 12.</p></span><input type="checkbox" id="dots"></label>
+<label class="row"><span>Guitar sound<p>Play each question and every answer.</p></span><input type="checkbox" role="switch" id="sound"></label>
+<label class="row"><span>Ear training with two choices<p>Choose between the correct note and another allowed note about half an octave away.</p></span><input type="checkbox" role="switch" id="twoChoices"></label>
+<label class="row"><span>Adaptive practice<p>Favor unfamiliar positions and those that take longer or need retries. Each drill learns separately.</p></span><input type="checkbox" role="switch" id="adaptive"></label>
+<label class="row"><span>Auto-advance<p>Start the next question 1 second after a correct answer.</p></span><input type="checkbox" role="switch" id="autoAdvance"></label>
+</div>
+<p>Changes apply to all three drills. Standard tuning, open strings through fret 12.</p>
+<button class="reset" id="defaults">Reset to default</button>
+</section>
+<section id="results" hidden>
+<div class="row"><div>
+<strong>Average time by position</strong>
+<p>Seconds to the correct answer, including retries. Select a position for details.</p>
+</div>
+<select id="filter" aria-label="Drill"><option>All drills</option><option>Find that note</option><option>Name that note</option><option>Ear training</option></select></div>
+<div id="map" class="grid neck"></div><div class="grid numbers"></div>
+<div id="detail" role="status"></div>
+<div class="legend">≤ 1 s <i></i> ≥ 8 s</div>
+<div class="box row"><div><small>Average time</small><h1 id="average"></h1></div><div><small>Answered</small><h1 id="count"></h1></div></div>
+<button class="reset" id="reset">Reset results</button>
+</section>
+<p id="storage"></p>
+<p id="audioWarning" role="status"></p>
+</main>
+<script>
+'use strict';
+const $=id=>document.getElementById(id), tabs=[...document.querySelectorAll('nav button')];
+const strings=['High E','B','G','D','A','Low E'], tuning=[4,11,7,2,9,4];
+const notes='C C♯/D♭ D D♯/E♭ E F F♯/G♭ G G♯/A♭ A A♯/B♭ B'.split(' ');
+const dots=[3,5,7,9,12], frets=Array.from({length:13},(_,f)=>f);
+const positions=Array.from({length:78},(_,i)=>({i,s:Math.floor(i/13),f:i%13,n:(tuning[Math.floor(i/13)]+i%13)%12}));
+const label=p=>strings[p.s]+' · '+(p.f?'fret '+p.f:'open');
+const key='fretTrainer.v1';
+const defaults=()=>({use:[4,5],sharp:false,dots:false,sound:true,autoAdvance:false,adaptive:true,twoChoices:true});
+let data={...defaults(),stats:[{},{}]};
+function storageWarning(){$('storage').textContent='Browser storage unavailable. Progress is kept only while this page stays open.'}
+try{Object.assign(data,JSON.parse(localStorage.getItem(key)))}catch{storageWarning()}
+data.stats[2]??={};
+const full=$('full');
+function syncFull(){
+ const active=!!(document.fullscreenElement||document.webkitFullscreenElement);
+ full.title=active?'Exit fullscreen':'Fullscreen';
+ full.setAttribute('aria-label',full.title);
+ full.textContent=active?'⤢':'⛶'
+}
+full.onclick=async()=>{
+ const root=document.documentElement;
+ try{
+ if(document.fullscreenElement||document.webkitFullscreenElement)
+ await (document.exitFullscreen||document.webkitExitFullscreen).call(document);
+ else await (root.requestFullscreen||root.webkitRequestFullscreen).call(root)
+ }catch{alert('Fullscreen is unavailable in this browser.')}
+};
+document.addEventListener('fullscreenchange',syncFull);
+document.addEventListener('webkitfullscreenchange',syncFull);
+const pitch=p=>[64,59,55,50,45,40][p.s]+p.f;
+// Note buttons have no octave. Choose the closest playable pitch to the question.
+function choicePitch(n){
+ const root=pitch(goal);
+ const midi=root+(n-goal.n+18)%12-6;
+ return midi<40?midi+12:midi>76?midi-12:midi
+}
+let audio,voice;
+function muteVoice(){
+ if(!voice)return;
+ voice.gain.setTargetAtTime(0,audio.currentTime,.009);
+ voice=null
+}
+function play(midi){
+ if(!data.sound)return;
+ const warn=()=>{$('audioWarning').textContent='Sound unavailable. Check your browser audio settings.'};
+ try{
+ audio??=new (window.AudioContext||window.webkitAudioContext)();
+ $('audioWarning').textContent='';
+ if(audio.state==='suspended')audio.resume().catch(warn);
+ muteVoice();
+ const t=audio.currentTime, hz=440*2**((midi-69)/12);
+ const out=voice=audio.createGain();
+ out.connect(audio.destination);
+ // A plucked string has a brief bright attack and slower decay in its lower harmonics.
+ for(let h=1;h<=18;h++){
+ const osc=audio.createOscillator(),env=audio.createGain();
+ const level=.34*Math.sin(Math.PI*.21*h)**2/h**1.12;
+ const freq=hz*h*Math.sqrt(1+.000025*(h*h-1));
+ osc.frequency.setValueAtTime(freq*1.003,t);
+ osc.frequency.exponentialRampToValueAtTime(freq,t+.06);
+ env.gain.setValueAtTime(0,t);
+ env.gain.linearRampToValueAtTime(level,t+.003);
+ const end=t+2.6/(1+.28*(h-1));
+ env.gain.exponentialRampToValueAtTime(.000001,end);
+ osc.connect(env).connect(out);
+ osc.start(t);osc.stop(end+.01)
+ }
+ }catch{warn()}
+}
+function save(){try{localStorage.setItem(key,JSON.stringify(data))}catch{storageWarning()}}
+function add(parent,tag,txt='',cls=''){
+ const el=document.createElement(tag);el.textContent=txt;el.className=cls;parent.append(el);return el
+}
+document.querySelectorAll('.numbers').forEach(row=>frets.forEach(f=>add(row,'span',f||'0')));
+let mode,goal,start,done,last,retried;
+function choose(pool){
+ if(!data.adaptive)return pool[Math.floor(Math.random()*pool.length)];
+ const weights=pool.map(p=>{
+ const st=data.stats[mode][p.i];
+ if(!st?.count)return 6;
+ return 1+Math.min(5,st.sum/st.count/2)+4*(st.retries||0)/st.count+2/(1+st.count)
+ });
+ let draw=Math.random()*weights.reduce((a,b)=>a+b,0);
+ return pool.find((p,i)=>(draw-=weights[i])<0)||pool[0]
+}
+function replay(){
+ if(goal&&mode<3&&data.sound)play(pitch(goal))
+}
+$('replay').onclick=replay;
+$('prompt').onclick=replay;
+const eligible=p=>data.use.includes(p.s)&&(data.sharp||notes[p.n].length===1)&&(!data.dots||dots.includes(p.f));
+function earPair(target){
+ const choices=[...new Set(positions.filter(eligible).map(p=>p.n))].filter(n=>n!==target);
+ const distance=n=>Math.abs(Math.abs(n-target)-6);
+ const best=Math.min(...choices.map(distance));
+ const tied=choices.filter(n=>distance(n)===best);
+ const other=tied[Math.floor(Math.random()*tied.length)];
+ return Math.random()<.5?[target,other]:[other,target]
+}
+function board(neck){
+ neck.replaceChildren();
+ for(const f of frets){
+ const wire=add(neck,'div','',f?'wire':'wire nut');wire.style.gridColumn=f+1;
+ if(dots.includes(f))for(const y of f===12?[33.33,66.67]:[50])add(wire,'i','','dot').style.top=y+'%';
+ }
+}
+function cell(neck,p,tag,classes){
+ const c=add(neck,tag,'','cell'+classes);
+ c.style.gridArea=(p.s+1)+' / '+(p.f+1);
+ c.style.setProperty('--weight',(1.2+p.s*.85)+'px');
+ return c
+}
+function practiceBoard(){
+ if(mode===2){$('neck').replaceChildren();return}
+ const neck=$('neck');board(neck);
+ for(const p of positions){
+ const active=goal&&!mode&&p.s===goal.s;
+ const c=cell(neck,p,mode||!goal?'div':'button',(!data.use.includes(p.s)?' muted':'')+(!p.f?' open':'')+(active?' active':''));
+ c.setAttribute('aria-label',label(p));
+ const mark=add(c,'span','');
+ if(mode&&p===goal){mark.textContent='?';c.classList.add('target');c.setAttribute('aria-label','Question at '+label(p))}
+ if(goal&&!mode){
+ c.disabled=!data.use.includes(p.s)||(data.dots&&!dots.includes(p.f));
+ c.onclick=()=>{
+ if(done||c.disabled)return;
+ const ok=p.s===goal.s&&p.n===goal.n;
+ mark.textContent=p.f?notes[p.n].split('/')[0]:ok?'✓':'×';
+ answer(c,ok,pitch(p),p)
+ };
+ }
+ }
+}
+function ready(){
+ goal=null;done=true;
+ $('practice').classList.toggle('ear',mode===2);
+ $('replay').hidden=true;
+ $('prompt').classList.remove('playable');
+ $('prompt').title='';
+ $('prompt').textContent='Press Next to start';
+ $('next').disabled=false;
+ $('feedback').textContent='';
+ $('hint').textContent=mode===2?(data.sound?'Listen and choose the note you hear.':'Turn on Guitar sound in Settings to start.'):'';
+ $('next').disabled=mode===2&&!data.sound;
+ $('answers').replaceChildren();
+ practiceBoard()
+}
+let advanceTimer;
+function round(){
+ clearTimeout(advanceTimer);
+ let pool=positions.filter(eligible);
+ if(pool.length>1)pool=pool.filter(p=>p.i!==last);
+ goal=choose(pool);last=goal.i;retried=false;
+ $('replay').hidden=!data.sound;
+ $('prompt').classList.toggle('playable',data.sound);
+ $('prompt').title=data.sound?'Replay note':'';
+ const name=notes[goal.n].split('/');
+ $('prompt').innerHTML=mode===2?'What note do you hear?':mode?'Name that note':'Find <em>'+name[Math.floor(Math.random()*name.length)]+'</em>';
+ $('hint').textContent=mode===2?'Tap Replay to listen again.':mode?'Which note is marked with ?':'On the '+strings[goal.s]+' string';
+ $('feedback').textContent='';$('next').disabled=true;done=false;
+ practiceBoard();
+ const a=$('answers');a.replaceChildren();a.classList.toggle('chromatic',data.sharp);
+ const pair=mode===2&&data.twoChoices;
+ a.classList.toggle('pair',pair);
+ const choices=pair?earPair(goal.n):notes.map((_,n)=>n).filter(n=>data.sharp||notes[n].length===1);
+ if(mode)choices.forEach(n=>{
+ add(a,'button',notes[n]).onclick=e=>answer(e.currentTarget,n===goal.n,choicePitch(n));
+ });
+ play(pitch(goal));start=performance.now();
+}
+function answer(el,ok,midi,position=goal){
+ if(done)return;
+ const seconds=(performance.now()-start)/1000;
+ play(midi);
+ el.classList.add(ok?'good':'bad');
+ if(!ok){retried=true;$('feedback').textContent='Try again';return}
+ done=true;
+ const stat=data.stats[mode][position.i]??={sum:0,count:0};
+ if(retried)stat.retries=(stat.retries||0)+1;
+ stat.sum+=seconds;stat.count++;save();
+ $('feedback').textContent='Correct! '+notes[goal.n]+' · '+label(position);
+ if(mode===1){const t=document.querySelector('.target');t.classList.add('good');t.firstChild.textContent=goal.f?notes[goal.n].split('/')[0]:'✓'}
+ $('next').disabled=false;
+ if(data.autoAdvance)advanceTimer=setTimeout(round,1000);
+}
+$('next').onclick=round;
+function settings(){
+ $('strings').replaceChildren();
+ for(let s=5;s>=0;s--){
+ const b=add($('strings'),'button',strings[s]),on=data.use.includes(s);
+ b.setAttribute('aria-pressed',on);b.disabled=on&&data.use.length===1;
+ b.onclick=()=>{data.use=on?data.use.filter(i=>i!==s):[...data.use,s];save();settings()};
+ }
+ for(const k of ['sharp','dots','sound','autoAdvance','adaptive','twoChoices']){
+ $(k).checked=data[k];$(k).onchange=()=>{
+ data[k]=$(k).checked;save();
+ if(k==='sound'&&!data.sound){muteVoice();$('audioWarning').textContent=''}
+ };
+ }
+}
+function results(){
+ const index=$('filter').selectedIndex;
+ let sum=0,count=0;
+ board($('map'));
+ for(const p of positions){
+ let total=0,num=0;
+ data.stats.forEach((stats,i)=>{
+ const st=stats[p.i];if(st&&(!index||index===i+1)){total+=st.sum;num+=st.count}
+ });
+ sum+=total;count+=num;
+ const avg=total/num;
+ const b=cell($('map'),p,'button',p.f?'':' open');
+ const badge=add(b,'span',num?avg.toFixed(1):'');
+ if(num){
+ const fraction=Math.min(1,Math.max(0,(avg-1)/7));
+ badge.style.background='hsl('+(fraction<.5?140-190*fraction:90-90*fraction)+' 75% 65%)';badge.style.color='#101719';
+ if(avg>=100)badge.textContent='99+';
+ }
+ b.title=label(p)+' · '+notes[p.n]+' · '+(num?avg.toFixed(2)+' s ('+num+' answered)':'Unplayed');
+ b.setAttribute('aria-label',b.title);b.onclick=()=>{$('detail').textContent=b.title};
+ }
+ $('average').textContent=count?(sum/count).toFixed(2)+' s':'—';
+ $('count').textContent=count;
+ $('detail').textContent=count?'Colored markers show average seconds.':'Complete a question to see your times here.';
+}
+$('filter').selectedIndex=data.filter??0;
+$('filter').onchange=()=>{data.filter=$('filter').selectedIndex;save();results()};
+$('defaults').onclick=()=>{
+ Object.assign(data,defaults());save();settings()
+};
+$('reset').onclick=()=>{
+ if(!confirm('Delete all results for all three drills? Your practice settings will stay the same.'))return;
+ data.stats=[{},{},{}];save();results()
+};
+function show(i){
+ if(i===mode)return;
+ clearTimeout(advanceTimer);
+ mode=i;
+ tabs.forEach((t,j)=>t.setAttribute('aria-pressed',j===i));
+ $('practice').hidden=i>2;$('settings').hidden=i!==3;$('results').hidden=i!==4;
+ if(i<3)ready();else if(i===3)settings();else results()
+}
+tabs.forEach((t,i)=>t.onclick=()=>show(i));show(0);
+if(location.protocol!=='file:'&&'serviceWorker' in navigator){
+ navigator.serviceWorker.register('./sw.js').catch(()=>{
+ $('storage').textContent+=' Offline setup failed. Reload while connected to retry.';
+ });
+}
+</script>
+</html>
