@@ -108,6 +108,34 @@ nav button{font-size:11px}#full{padding:5px}
 #practice.ear .challenge{margin:16px 0}
 #practice.ear #answers button{padding:10px 0}
 }
+#menu{display:none}
+@media (orientation:landscape) and (max-height:540px){
+body.training header{display:none;position:fixed;top:42px;left:2%;width:96%;padding:6px;background:#172127;z-index:10;border:1px solid var(--line);border-radius:12px;box-shadow:0 8px 22px #0009}
+body.training.menu-open header{display:grid;grid-template-columns:1fr auto}
+body.training nav{width:100%;gap:2px}
+body.training nav button{flex:1;padding:6px 1px;font-size:12px}
+#practice:not([hidden]){height:100vh;height:100dvh;display:grid;grid-template-rows:42px minmax(0,1fr) 16px auto}
+#practice .challenge,#practice.ear .challenge{margin:0;grid-template-columns:40px 40px 1fr 80px}
+#menu,#replay,#next{padding:0;height:36px;font-size:14px}
+#menu{display:block;width:36px;font-size:20px}
+#replay{width:36px;font-size:0}
+#replay:before{content:"↻";font-size:22px}
+.challenge>div{grid-column:3}
+#prompt{font-size:18px;line-height:21px}
+#hint,#feedback{font-size:12px;line-height:16px;margin:0;min-height:0}
+#feedback{grid-area:1/1;align-self:end;margin-bottom:2px;pointer-events:none}
+.challenge{grid-area:1/1}
+#practice:has(#feedback:not(:empty)) #hint{visibility:hidden}
+#neck{height:100%;grid-row:2}
+#practice .numbers{grid-row:3;margin:0;font-size:12px;line-height:16px}
+#answers{grid-row:4;width:100%;margin:0 auto;gap:2px}
+#practice:not(.ear) #answers.chromatic{grid-template-columns:repeat(12,minmax(0,1fr))}
+#practice:not(.ear) #answers button{height:clamp(30px,12dvh,48px);padding:0;font-size:16px}
+#practice:not(.ear) #answers.chromatic button{font-size:clamp(10px,2.2vw,16px);letter-spacing:-.4px}
+#practice.ear #answers{grid-row:2/5;align-self:center}
+#neck .cell span{width:min(75%,26px,13dvh)}
+#neck .dot{width:min(10px,4dvh)}
+}
 </style>
 <header>
 <div class="brand"><svg viewBox="0 0 40 42" aria-hidden="true"><path fill="#46e2c3" d="M2 10 C5 -2 35 -2 38 10 Q40 21 24 38 Q20 42 16 38 Q0 21 2 10"/><path stroke="#0d1418" stroke-width="3" stroke-linecap="round" d="M12 12h16M14 18h12M17 24h6"/></svg>Fret<b>Trainer</b></div>
@@ -117,7 +145,8 @@ nav button{font-size:11px}#full{padding:5px}
 <main>
 <section id="practice">
 <div class="challenge">
-<button id="replay" hidden>↻ Replay</button>
+<button id="menu" aria-label="Training menu" aria-expanded="false">☰</button>
+<button id="replay" aria-label="Replay note" hidden>↻ Replay</button>
 
 <div><h1 id="prompt"></h1><p id="hint"></p></div>
 <button id="next">Next →</button>
@@ -392,7 +421,14 @@ $('reset').onclick=()=>{
  if(!confirm('Delete all results for all three drills? Your practice settings will stay the same.'))return;
  data.stats=[{},{},{}];save();results()
 };
+function menu(open){
+ document.body.classList.toggle('menu-open',open);
+ $('menu').setAttribute('aria-expanded',open)
+}
+$('menu').onclick=()=>menu(!document.body.classList.contains('menu-open'));
+document.addEventListener('click',e=>{if(!e.target.closest('#menu'))menu(false)});
 function show(i){
+ document.body.classList.toggle('training',i<3);
  if(i===mode)return;
  clearTimeout(advanceTimer);
  mode=i;
