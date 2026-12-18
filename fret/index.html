@@ -217,6 +217,8 @@ body:not(.training) nav button{padding:4px 1px}
 </div>
 <p>Changes apply to all three drills. Standard tuning, open strings through fret 12.</p>
 <button class="reset" id="defaults">Reset to default</button>
+<!-- Increment the patch version for each FretTrainer release. -->
+<span style="margin-left:8px;color:var(--dim);font-size:12px">Version 1.0.0</span>
 </section>
 <section id="results" hidden>
 <div class="row"><div>
@@ -242,7 +244,7 @@ const dots=[3,5,7,9,12], frets=Array.from({length:13},(_,f)=>f);
 const positions=Array.from({length:78},(_,i)=>({i,s:Math.floor(i/13),f:i%13,n:(tuning[Math.floor(i/13)]+i%13)%12}));
 const label=p=>strings[p.s]+' · '+(p.f?'fret '+p.f:'open');
 const key='fretTrainer.v1';
-const defaults=()=>({use:[4,5],sharp:false,dots:false,sound:true,autoAdvance:true,adaptive:true,twoChoices:true});
+const defaults=()=>({use:[0,1,2,3,4,5],sharp:false,dots:false,sound:true,autoAdvance:true,adaptive:true,twoChoices:true});
 let data={...defaults(),stats:[{},{}]};
 function storageWarning(){$('storage').textContent='Browser storage unavailable. Progress is kept only while this page stays open.'}
 try{Object.assign(data,JSON.parse(localStorage.getItem(key)))}catch{storageWarning()}
