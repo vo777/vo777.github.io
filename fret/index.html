@@ -235,7 +235,7 @@ body:not(.training) nav button{padding:4px 1px}
 <p>Changes apply to all three drills. Standard tuning, open strings through fret 12.</p>
 <button class="reset" id="defaults">Reset to defaults</button>
 <!-- Increment the patch version for each FretTrainer release. -->
-<span style="margin-left:8px;color:var(--dim);font-size:12px">Version 1.0.5</span>
+<span style="margin-left:8px;color:var(--dim);font-size:12px">Version 1.0.6</span>
 </section>
 <section id="results" hidden>
 <div class="row"><div>
@@ -511,7 +511,11 @@ function results(){
  if(avg>=100)badge.textContent='99+';
  }
  b.title=label(p)+' · '+notes[p.n]+' · '+(num?avg.toFixed(2)+' s ('+num+' answered)':'Unplayed');
- b.setAttribute('aria-label',b.title);b.onclick=()=>{$('detail').textContent=b.title};
+ b.setAttribute('aria-label',b.title);
+ b.onclick=()=>{
+ $('detail').textContent=b.title;
+ play(pitch(p))
+ };
  }
  $('average').textContent=count?(sum/count).toFixed(2)+' s':'—';
  $('count').textContent=count;
