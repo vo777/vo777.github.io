@@ -240,7 +240,7 @@ body:not(.training) nav button{padding:4px 1px}
 <p>Changes apply to all three drills. Standard tuning, open strings through fret 12.</p>
 <button class="reset" id="defaults">Reset to defaults</button>
 <!-- Increment the patch version for each FretTrainer release. -->
-<span style="margin-left:8px;color:var(--dim);font-size:12px">Version 1.0.9</span>
+<span style="margin-left:8px;color:var(--dim);font-size:12px">Version 1.0.10</span>
 </section>
 <section id="results" hidden>
 <div class="row"><div>
@@ -265,12 +265,46 @@ const notes='C C♯/D♭ D D♯/E♭ E F F♯/G♭ G G♯/A♭ A A♯/B♭ B'.sp
 const dots=[3,5,7,9,12], frets=Array.from({length:13},(_,f)=>f);
 const positions=Array.from({length:78},(_,i)=>({i,s:Math.floor(i/13),f:i%13,n:(tuning[Math.floor(i/13)]+i%13)%12}));
 const label=p=>strings[p.s]+' string · '+(p.f?'fret '+p.f:'open');
-const key='fretTrainer.v1';
+const keys={settings:'fretTrainer.settings.v2',stats:'fretTrainer.stats.v2',lastQuestions:'fretTrainer.lastQuestions.v2'};
 const defaults=()=>({use:[0,1,2,3,4,5],sharp:false,dots:false,sound:true,autoAdvance:true,adaptive:true,twoChoices:true});
-let data={...defaults(),stats:[{},{}]};
-function storageWarning(){$('storage').textContent='Browser storage unavailable. Progress is kept only while this page stays open.'}
-try{Object.assign(data,JSON.parse(localStorage.getItem(key)))}catch{storageWarning()}
-data.stats[2]??={};
+const data={...defaults(),filter:0,stats:[{},{},{}],lastQuestions:{}};
+const preferenceNames=[...Object.keys(defaults()),'filter'];
+function storageWarning(){$('storage').textContent='Browser storage unavailable. Changes may only last while this page stays open.'}
+function readPart(part){
+ try{return JSON.parse(localStorage.getItem(keys[part]))}
+ catch{storageWarning();return null}
+}
+function writePart(part,value){
+ try{localStorage.setItem(keys[part],JSON.stringify(value))}
+ catch{storageWarning()}
+}
+function readPreferences(){
+ return Object.fromEntries(preferenceNames.map(k=>[k,data[k]]))
+}
+// Copy missing sections once. Leave v1 intact for rollback and ignore later v1 writes.
+function migrate(){
+ try{
+ const old=JSON.parse(localStorage.getItem('fretTrainer.v1'))||{};
+ const prefs=readPreferences();
+ for(const k of preferenceNames)if(old[k]!=null)prefs[k]=old[k];
+ const parts={settings:prefs,stats:[0,1,2].map(i=>old.stats?.[i]??{}),lastQuestions:old.lastQuestions??{}};
+ for(const [part,fallback] of Object.entries(parts)){
+ const saved=readPart(part);
+ if(saved===null)writePart(part,fallback);
+ if(part==='settings')Object.assign(data,saved??fallback);
+ else data[part]=saved??fallback;
+ }
+ }catch{storageWarning()}
+}
+migrate();
+function updateSettings(patch){
+ Object.assign(data,readPart('settings'),patch);
+ writePart('settings',readPreferences())
+}
+function refreshProgress(){
+ data.stats=readPart('stats')??data.stats;
+ data.lastQuestions=readPart('lastQuestions')??data.lastQuestions
+}
 const full=$('full');
 function syncFull(){
  const active=!!(document.fullscreenElement||document.webkitFullscreenElement);
@@ -328,13 +362,13 @@ function play(midi){
  }
  }catch{warn()}
 }
-function save(){try{localStorage.setItem(key,JSON.stringify(data))}catch{storageWarning()}}
+
 function add(parent,tag,txt='',cls=''){
  const el=document.createElement(tag);el.textContent=txt;el.className=cls;parent.append(el);return el
 }
 document.querySelectorAll('.numbers').forEach(row=>frets.forEach(f=>add(row,'span',f||'0')));
 let mode,goal,start,done,retried;
-data.lastQuestions??={};
+
 function questionId(p){
  if(mode===0)return p.s+'-'+p.n;
  if(mode===1)return p.i;
@@ -448,6 +482,9 @@ portrait.addEventListener('change',()=>{
  }
 });
 function round(){
+ Object.assign(data,readPart('settings'));
+ refreshProgress();
+ if(mode===2&&!data.sound){ready();return}
  clearTimeout(advanceTimer);
  const different=p=>questionId(p)!==data.lastQuestions[mode];
  const pool=questionPool().filter(different);
@@ -459,7 +496,7 @@ function round(){
  }
  goal=choose(pool);
  data.lastQuestions[mode]=questionId(goal);
- save();
+ writePart('lastQuestions',data.lastQuestions);
  retried=false;revealed=false;
  $('replay').hidden=!data.sound;
  $('prompt').classList.toggle('playable',data.sound);
@@ -486,9 +523,10 @@ function answer(el,ok,midi,position=goal){
  if(!ok){retried=true;$('feedback').textContent='Try again';return}
  done=true;
  if(!revealed){
+ refreshProgress();
  const stat=data.stats[mode][position.i]??={sum:0,count:0};
  if(retried)stat.retries=(stat.retries||0)+1;
- stat.sum+=seconds;stat.count++;save();
+ stat.sum+=seconds;stat.count++;writePart('stats',data.stats);
  }
  $('feedback').textContent='Correct! '+notes[goal.n]+' · '+label(position);
  if(mode===1){const t=document.querySelector('.target');t.classList.add('good');t.firstChild.textContent=notes[goal.n].split('/')[0]}
@@ -513,17 +551,16 @@ function settings(){
  for(let s=5;s>=0;s--){
  const b=add($('strings'),'button',strings[s]),on=data.use.includes(s);
  b.setAttribute('aria-pressed',on);b.disabled=on&&data.use.length===1;
- b.onclick=()=>{data.use=on?data.use.filter(i=>i!==s):[...data.use,s];save();settings()};
+ b.onclick=()=>{updateSettings({use:on?data.use.filter(i=>i!==s):[...data.use,s]});settings()};
  }
  $('adaptive').value=data.adaptive==='strict'?'strict':data.adaptive?'standard':'off';
  $('adaptive').onchange=()=>{
  const value=$('adaptive').value;
- data.adaptive=value==='strict'?'strict':value==='standard';
- save()
+ updateSettings({adaptive:value==='strict'?'strict':value==='standard'})
  };
  for(const k of ['sharp','dots','sound','autoAdvance','twoChoices']){
  $(k).checked=data[k];$(k).onchange=()=>{
- data[k]=$(k).checked;save();
+ updateSettings({[k]:$(k).checked});
  if(k==='sound'&&!data.sound){muteVoice();$('audioWarning').textContent=''}
  };
  }
@@ -558,14 +595,26 @@ function results(){
  $('detail').textContent=count?'Colored markers show average seconds.':'Complete a question to see your times here.';
 }
 $('filter').selectedIndex=data.filter??0;
-$('filter').onchange=()=>{data.filter=$('filter').selectedIndex;save();results()};
+$('filter').onchange=()=>{updateSettings({filter:$('filter').selectedIndex});results()};
 $('defaults').onclick=()=>{
- Object.assign(data,defaults());save();settings()
+ updateSettings(defaults());settings()
 };
 $('reset').onclick=()=>{
  if(!confirm('Delete all results for all three drills? Your practice settings will stay the same.'))return;
- data.stats=[{},{},{}];save();results()
+ data.stats=[{},{},{}];writePart('stats',data.stats);results()
 };
+window.addEventListener('storage',event=>{
+ if(event.key===keys.settings){
+ Object.assign(data,readPart('settings'));
+ $('filter').selectedIndex=data.filter;
+ if(!data.autoAdvance)clearTimeout(advanceTimer);
+ if(!data.sound)muteVoice();
+ if(mode===3)settings();
+ if(mode===2&&!goal)ready()
+ }else if(event.key===keys.stats||event.key===keys.lastQuestions)refreshProgress();
+ else return;
+ if(mode===4)results()
+});
 function menu(open){
  document.body.classList.toggle('menu-open',open);
  $('menu').setAttribute('aria-expanded',open)
