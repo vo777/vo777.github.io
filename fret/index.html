@@ -62,6 +62,11 @@ small{display:block;font-size:12px;font-weight:600;letter-spacing:.08em;text-tra
 .row+.row{border-top:1px solid var(--line)}
 #settings label{justify-content:flex-end;text-align:right;gap:8px}
 #settings label input{margin:0}
+#adaptive{padding:6px;font-size:14px}
+@media (orientation:landscape) and (max-height:540px){
+#settings:not(.expanded) #practiceMode span{display:none}
+#settings:not(.expanded) #adaptive{padding:3px;font-size:12px;max-width:100%}
+}
 #strings{display:grid;grid-template-columns:repeat(6,1fr);gap:6px;margin:18px 0}
 #strings button{padding:14px 0}
 #strings [aria-pressed=true]{background:var(--mint);color:#09251e}
@@ -229,13 +234,13 @@ body:not(.training) nav button{padding:4px 1px}
 <label class="row"><span>Only use frets with dots<p>Limit questions to frets 3, 5, 7, 9 and 12.</p></span><input type="checkbox" id="dots"></label>
 <label class="row"><span>Guitar sound<p>Play each question and every answer.</p></span><input type="checkbox" role="switch" id="sound"></label>
 <label class="row"><span>Ear training with two choices<p>Choose between the correct note and another allowed note about half an octave away.</p></span><input type="checkbox" role="switch" id="twoChoices"></label>
-<label class="row"><span>Adaptive practice<p>Favor unfamiliar positions and those that take longer or need retries. Each drill learns separately.</p></span><input type="checkbox" role="switch" id="adaptive"></label>
+<label class="row" id="practiceMode"><span>Adaptive practice<p>Adaptive favors unfamiliar, slow or missed positions. Very selective uses only unplayed positions and the five slowest allowed positions in this drill.</p></span><select id="adaptive" aria-label="Adaptive practice"><option value="off">Random</option><option value="standard">Adaptive</option><option value="strict">Very selective</option></select></label>
 <label class="row"><span>Auto-advance<p>Start the next question 1 second after a correct answer.</p></span><input type="checkbox" role="switch" id="autoAdvance"></label>
 </div>
 <p>Changes apply to all three drills. Standard tuning, open strings through fret 12.</p>
 <button class="reset" id="defaults">Reset to defaults</button>
 <!-- Increment the patch version for each FretTrainer release. -->
-<span style="margin-left:8px;color:var(--dim);font-size:12px">Version 1.0.6</span>
+<span style="margin-left:8px;color:var(--dim);font-size:12px">Version 1.0.9</span>
 </section>
 <section id="results" hidden>
 <div class="row"><div>
@@ -328,7 +333,23 @@ function add(parent,tag,txt='',cls=''){
  const el=document.createElement(tag);el.textContent=txt;el.className=cls;parent.append(el);return el
 }
 document.querySelectorAll('.numbers').forEach(row=>frets.forEach(f=>add(row,'span',f||'0')));
-let mode,goal,start,done,last,retried;
+let mode,goal,start,done,retried;
+data.lastQuestions??={};
+function questionId(p){
+ if(mode===0)return p.s+'-'+p.n;
+ if(mode===1)return p.i;
+ return p.n
+}
+function questionPool(){
+ const allowed=positions.filter(eligible);
+ if(data.adaptive!=='strict')return allowed;
+ const stats=data.stats[mode];
+ const avg=p=>stats[p.i].sum/stats[p.i].count;
+ const fresh=allowed.filter(p=>!stats[p.i]?.count);
+ const played=allowed.filter(p=>stats[p.i]?.count);
+ played.sort((a,b)=>avg(b)-avg(a)||a.i-b.i);
+ return fresh.concat(played.slice(0,5))
+}
 function choose(pool){
  if(!data.adaptive)return pool[Math.floor(Math.random()*pool.length)];
  const weights=pool.map(p=>{
@@ -428,9 +449,18 @@ portrait.addEventListener('change',()=>{
 });
 function round(){
  clearTimeout(advanceTimer);
- let pool=positions.filter(eligible);
- if(pool.length>1)pool=pool.filter(p=>p.i!==last);
- goal=choose(pool);last=goal.i;retried=false;revealed=false;
+ const different=p=>questionId(p)!==data.lastQuestions[mode];
+ const pool=questionPool().filter(different);
+ if(!pool.length){
+ // All shortlisted positions ask the same question. Take the slowest alternative.
+ const stats=data.stats[mode];
+ const avg=p=>stats[p.i].sum/stats[p.i].count;
+ pool.push(positions.filter(p=>eligible(p)&&different(p)).sort((a,b)=>avg(b)-avg(a))[0])
+ }
+ goal=choose(pool);
+ data.lastQuestions[mode]=questionId(goal);
+ save();
+ retried=false;revealed=false;
  $('replay').hidden=!data.sound;
  $('prompt').classList.toggle('playable',data.sound);
  $('prompt').title=data.sound?'Replay note':'';
@@ -485,7 +515,13 @@ function settings(){
  b.setAttribute('aria-pressed',on);b.disabled=on&&data.use.length===1;
  b.onclick=()=>{data.use=on?data.use.filter(i=>i!==s):[...data.use,s];save();settings()};
  }
- for(const k of ['sharp','dots','sound','autoAdvance','adaptive','twoChoices']){
+ $('adaptive').value=data.adaptive==='strict'?'strict':data.adaptive?'standard':'off';
+ $('adaptive').onchange=()=>{
+ const value=$('adaptive').value;
+ data.adaptive=value==='strict'?'strict':value==='standard';
+ save()
+ };
+ for(const k of ['sharp','dots','sound','autoAdvance','twoChoices']){
  $(k).checked=data[k];$(k).onchange=()=>{
  data[k]=$(k).checked;save();
  if(k==='sound'&&!data.sound){muteVoice();$('audioWarning').textContent=''}
