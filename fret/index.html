@@ -188,10 +188,8 @@ body:not(.training) nav button{padding:4px 1px}
 #results .legend{left:44px;right:auto;pointer-events:none}
 }
 }
-#neck .revealed span{background:#18232a;color:white;box-shadow:none;font-size:clamp(10px,1.9vw,17px)}
-#neck .revealed.solution span{background:#ffda70;color:#201600;box-shadow:0 0 0 2px #fff3b9}
-#neck .revealed.good span{background:#6df09d;color:#092918}
 #neck .overview span:not(:empty){background:#223438;color:#ecfffa;font-size:clamp(10px,1.9vw,17px);max-height:69%;line-height:1}
+#neck .overview.solution span:not(:empty){background:#ffda70;color:#201600;box-shadow:0 0 0 2px #fff3b9}
 #neck .overview.good span{background:#6df09d;color:#092918}
 #rotate{display:none}
 @media (orientation:portrait){
@@ -245,7 +243,7 @@ body:not(.training) nav button{padding:4px 1px}
 <p>Changes apply to all three drills. Standard tuning, open strings through fret 12.</p>
 <button class="reset" id="defaults">Reset to defaults</button>
 <!-- Increment the patch version for each FretTrainer release. -->
-<span style="margin-left:8px;color:var(--dim);font-size:12px">Version 1.0.12</span>
+<span style="margin-left:8px;color:var(--dim);font-size:12px">Version 1.0.13</span>
 </section>
 <section id="results" hidden>
 <div class="row"><div>
@@ -437,7 +435,7 @@ function practiceBoard(correct=null){
  for(const p of positions){
  const searching=!done&&mode===0;
  const active=searching&&p.s===goal.s;
- const muted=searching?!active:!data.use.includes(p.s);
+ const muted=searching&&!revealed?!active:!data.use.includes(p.s);
  const c=cell(neck,p,searching?'button':'div',(muted?' muted':'')+(!p.f?' open':'')+(active?' active':''));
  c.setAttribute('aria-label',label(p));
  const mark=add(c,'span','');
@@ -456,9 +454,9 @@ function practiceBoard(correct=null){
  const ok=active&&p.n===goal.n;
  if(revealed){
  c.disabled=c.disabled||!ok;
- if(active){
+ if(eligible(p)){
  mark.textContent=boardNote(p);
- c.classList.add('revealed');
+ c.classList.add('overview');
  if(!c.disabled)c.classList.add('solution');
  c.setAttribute('aria-label',label(p)+' · '+mark.textContent+(c.disabled?'':' · correct'))
  }
