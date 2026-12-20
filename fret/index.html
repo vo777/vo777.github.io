@@ -243,7 +243,7 @@ body:not(.training) nav button{padding:4px 1px}
 <p>Changes apply to all three drills. Standard tuning, open strings through fret 12.</p>
 <button class="reset" id="defaults">Reset to defaults</button>
 <!-- Increment the patch version for each FretTrainer release. -->
-<span style="margin-left:8px;color:var(--dim);font-size:12px">Version 1.0.13</span>
+<span style="margin-left:8px;color:var(--dim);font-size:12px">Version 1.0.14</span>
 </section>
 <section id="results" hidden>
 <div class="row"><div>
@@ -439,11 +439,12 @@ function practiceBoard(correct=null){
  const c=cell(neck,p,searching?'button':'div',(muted?' muted':'')+(!p.f?' open':'')+(active?' active':''));
  c.setAttribute('aria-label',label(p));
  const mark=add(c,'span','');
- if(done){
+ if(done||(mode===1&&revealed)){
  if(eligible(p)){
  mark.textContent=boardNote(p);
  c.classList.add('overview');
  if(p===correct)c.classList.add('good');
+ if(!done&&p===goal)c.classList.add('solution');
  c.setAttribute('aria-label',label(p)+' · '+mark.textContent)
  }
  continue
@@ -520,7 +521,7 @@ function round(){
  const name=notes[goal.n].split('/');
  $('prompt').innerHTML=mode===2?'What note do you hear?':mode?'Name that note':'Find <em>'+name[Math.floor(Math.random()*name.length)]+'</em>';
  $('hint').textContent=mode===2?'Tap Replay to listen again.':mode?'Which note is marked with ?':'On the '+strings[goal.s]+' string';
- $('feedback').textContent='';$('next').disabled=mode!==0;done=false;
+ $('feedback').textContent='';$('next').disabled=mode===2;done=false;
  practiceBoard();
  const a=$('answers');a.replaceChildren();a.classList.toggle('chromatic',data.sharp);
  const pair=mode===2&&data.twoChoices;
@@ -551,10 +552,11 @@ function answer(el,ok,midi,position=goal){
 }
 $('next').onclick=()=>{
  if(done){round();return}
- if(mode!==0||revealed)return;
+ if(mode===2||revealed)return;
  revealed=true;
  $('next').disabled=true;
- $('feedback').textContent='Tap the highlighted note · Unscored';
+ if(mode===1)$('hint').textContent='Choose the name of the highlighted note.';
+ $('feedback').textContent=mode===1?'Name the highlighted note · Unscored':'Tap the highlighted note · Unscored';
  practiceBoard()
 };
 $('explain').onclick=()=>{
