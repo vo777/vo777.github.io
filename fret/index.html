@@ -52,8 +52,6 @@ small{display:block;font-size:12px;font-weight:600;letter-spacing:.08em;text-tra
 .numbers{margin:12px 0;font-size:14px}
 #answers{display:grid;grid-template-columns:repeat(7,1fr);gap:8px;margin:16px auto;max-width:960px}
 #answers.chromatic{grid-template-columns:repeat(6,1fr)}
-#answers.pair{grid-template-columns:repeat(2,1fr);max-width:640px}
-#practice.ear #answers.pair button{font-size:24px}
 #answers button{padding:12px 0;font-size:20px}
 #feedback{text-align:center;min-height:26px;font-weight:600}
 .panel{max-width:760px;margin:5vh auto}
@@ -62,10 +60,10 @@ small{display:block;font-size:12px;font-weight:600;letter-spacing:.08em;text-tra
 .row+.row{border-top:1px solid var(--line)}
 #settings label{justify-content:flex-end;text-align:right;gap:8px}
 #settings label input{margin:0}
-#adaptive{padding:6px;font-size:14px}
+#earLevel,#adaptive{padding:6px;font-size:14px}
 @media (orientation:landscape) and (max-height:540px){
 #settings:not(.expanded) #practiceMode span{display:none}
-#settings:not(.expanded) #adaptive{padding:3px;font-size:12px;max-width:100%}
+#settings:not(.expanded) #earLevel,#settings:not(.expanded) #adaptive{padding:3px;font-size:12px;max-width:100%}
 }
 #strings{display:grid;grid-template-columns:repeat(6,1fr);gap:6px;margin:18px 0}
 #strings button{padding:14px 0}
@@ -100,9 +98,6 @@ p{font-size:14px}.wire{border-right-width:2px;box-shadow:none}.nut{border-right-
 #full{padding:6px 10px;font-size:21px}
 #replay{justify-self:start;padding:10px}
 #prompt.playable{cursor:pointer}
-#practice.ear .neck,#practice.ear .numbers{display:none}
-#practice.ear .challenge{margin:clamp(20px,12vh,110px) 0}
-#practice.ear #answers button{padding:22px 0}
 @media(max-width:1080px){
 header{display:grid;grid-template-columns:1fr auto;gap:4px;padding:6px 0}
 .brand{display:none}nav{gap:2px}nav button{padding:8px 2px;flex:1;font-size:13px}
@@ -112,8 +107,6 @@ nav button{font-size:11px}#full{padding:5px}
 #replay{padding:8px 4px;font-size:13px}
 }
 @media(max-height:540px){
-#practice.ear .challenge{margin:16px 0}
-#practice.ear #answers button{padding:10px 0}
 }
 #menu,#explain{display:none}
 @media (orientation:landscape) and (max-height:540px){
@@ -122,7 +115,7 @@ body.training.menu-open header{display:grid;grid-template-columns:1fr auto}
 body.training nav{width:100%;gap:2px}
 body.training nav button{flex:1;padding:6px 1px;font-size:12px}
 #practice:not([hidden]){height:100vh;height:100dvh;display:grid;grid-template-rows:42px minmax(0,1fr) 16px auto}
-#practice .challenge,#practice.ear .challenge{margin:0;grid-template-columns:40px 40px 1fr 80px}
+#practice .challenge{margin:0;grid-template-columns:40px 40px 1fr 80px}
 #menu,#replay,#next{padding:0;height:36px;font-size:14px}
 #menu{display:block;width:36px;font-size:20px}
 #replay{width:36px;font-size:0}
@@ -136,10 +129,9 @@ body.training nav button{flex:1;padding:6px 1px;font-size:12px}
 #neck{height:100%;grid-row:2}
 #practice .numbers{grid-row:3;margin:0;font-size:12px;line-height:16px}
 #answers{grid-row:4;width:100%;margin:0 auto;gap:2px}
-#practice:not(.ear) #answers.chromatic{grid-template-columns:repeat(12,minmax(0,1fr))}
-#practice:not(.ear) #answers button{height:clamp(30px,12dvh,48px);padding:0;font-size:16px}
-#practice:not(.ear) #answers.chromatic button{font-size:clamp(10px,2.2vw,16px);letter-spacing:-.4px}
-#practice.ear #answers{grid-row:2/5;align-self:center}
+#practice #answers.chromatic{grid-template-columns:repeat(12,minmax(0,1fr))}
+#practice #answers button{height:clamp(30px,12dvh,48px);padding:0;font-size:16px}
+#practice #answers.chromatic button{font-size:clamp(10px,2.2vw,16px);letter-spacing:-.4px}
 #neck .cell span{width:min(75%,26px,13dvh)}
 .neck .dot{width:min(10px,3.6dvh)}
 #results{position:relative}
@@ -212,9 +204,7 @@ body:not(.training) nav button{padding:4px 1px}
 <button id="full" aria-label="Fullscreen" title="Fullscreen">⛶</button>
 </header>
 <main>
-<section id="earNotice" class="panel box" style="text-align:center" hidden>
-<h1>Not implemented yet</h1>
-</section>
+
 <section id="practice">
 <div class="challenge">
 <button id="menu" aria-label="Training menu" aria-expanded="false">☰</button>
@@ -236,14 +226,14 @@ body:not(.training) nav button{padding:4px 1px}
 <label class="row"><span>Include sharps and flats<p>Practice all twelve notes, including pairs like C♯ and D♭.</p></span><input type="checkbox" id="sharp"></label>
 <label class="row"><span>Only use frets with dots<p>Limit questions to frets 3, 5, 7, 9 and 12.</p></span><input type="checkbox" id="dots"></label>
 <label class="row"><span>Guitar sound<p>Play each question and every answer.</p></span><input type="checkbox" role="switch" id="sound"></label>
-<label class="row"><span>Ear training with two choices<p>Choose between the correct note and another allowed note about half an octave away.</p></span><input type="checkbox" role="switch" id="twoChoices"></label>
+<label class="row"><span>Find by Ear<p>Easy plays frets 0, 5 and 12 first. Normal plays the open string first. Advanced plays only the target.</p></span><select id="earLevel" aria-label="Find by Ear difficulty"><option>Easy</option><option>Normal</option><option>Advanced</option></select></label>
 <label class="row" id="practiceMode"><span>Adaptive practice<p>Adaptive favors unfamiliar, slow or missed positions. Very selective uses only unplayed positions and the five slowest allowed positions in this drill.</p></span><select id="adaptive" aria-label="Adaptive practice"><option value="off">Random</option><option value="standard">Adaptive</option><option value="strict">Very selective</option></select></label>
 <label class="row"><span>Auto-advance<p>Start the next question 1 second after a correct answer.</p></span><input type="checkbox" role="switch" id="autoAdvance"></label>
 </div>
 <p>Changes apply to all three drills. Standard tuning, open strings through fret 12.</p>
 <button class="reset" id="defaults">Reset to defaults</button>
 <!-- Increment the patch version for each FretTrainer release. -->
-<span style="margin-left:8px;color:var(--dim);font-size:12px">Version 1.0.14</span>
+<span style="margin-left:8px;color:var(--dim);font-size:12px">Version 1.0.15</span>
 </section>
 <section id="results" hidden>
 <div class="row"><div>
@@ -269,7 +259,7 @@ const dots=[3,5,7,9,12], frets=Array.from({length:13},(_,f)=>f);
 const positions=Array.from({length:78},(_,i)=>({i,s:Math.floor(i/13),f:i%13,n:(tuning[Math.floor(i/13)]+i%13)%12}));
 const label=p=>strings[p.s]+' string · '+(p.f?'fret '+p.f:'open');
 const keys={settings:'fretTrainer.settings.v2',stats:'fretTrainer.stats.v2',lastQuestions:'fretTrainer.lastQuestions.v2'};
-const defaults=()=>({use:[0,1,2,3,4,5],sharp:false,dots:false,sound:true,autoAdvance:true,adaptive:true,twoChoices:true});
+const defaults=()=>({use:[0,1,2,3,4,5],sharp:false,dots:false,sound:true,autoAdvance:true,adaptive:true,earLevel:'Normal'});
 const data={...defaults(),filter:0,stats:[{},{},{}],lastQuestions:{}};
 const preferenceNames=[...Object.keys(defaults()),'filter'];
 function storageWarning(){$('storage').textContent='Browser storage unavailable. Changes may only last while this page stays open.'}
@@ -374,8 +364,7 @@ let mode,goal,start,done,retried;
 
 function questionId(p){
  if(mode===0)return p.s+'-'+p.n;
- if(mode===1)return p.i;
- return p.n
+ return p.i
 }
 function questionPool(){
  const allowed=positions.filter(eligible);
@@ -397,20 +386,41 @@ function choose(pool){
  let draw=Math.random()*weights.reduce((a,b)=>a+b,0);
  return pool.find((p,i)=>(draw-=weights[i])<0)||pool[0]
 }
+let earTimer, listening=false;
+function stopSequence(){
+ clearTimeout(earTimer);
+ listening=false;
+ $('replay').disabled=false
+}
+function playSequence(sequence,delay,begin=false){
+ stopSequence();
+ listening=true;
+ $('replay').disabled=true;
+ function nextTone(){
+ const midi=sequence.shift();
+ play(midi);
+ if(sequence.length){
+ earTimer=setTimeout(nextTone,delay)
+ }else{
+ stopSequence();
+ if(begin)start=performance.now()
+ }
+ }
+ nextTone()
+}
+function earQuestion(begin){
+ const open=pitch(goal)-goal.f;
+ const refs=data.earLevel==='Easy'?[open,open+5,open+12]:data.earLevel==='Normal'?[open]:[];
+ playSequence([...refs,pitch(goal)],650,begin)
+}
 function replay(){
- if(goal&&mode<3&&data.sound)play(pitch(goal))
+ if(!goal||mode>=3||!data.sound||listening)return;
+ if(mode===2)earQuestion(false);
+ else play(pitch(goal))
 }
 $('replay').onclick=replay;
 $('prompt').onclick=replay;
 const eligible=p=>data.use.includes(p.s)&&(data.sharp||notes[p.n].length===1)&&(!data.dots||dots.includes(p.f));
-function earPair(target){
- const choices=[...new Set(positions.filter(eligible).map(p=>p.n))].filter(n=>n!==target);
- const distance=n=>Math.abs(Math.abs(n-target)-6);
- const best=Math.min(...choices.map(distance));
- const tied=choices.filter(n=>distance(n)===best);
- const other=tied[Math.floor(Math.random()*tied.length)];
- return Math.random()<.5?[target,other]:[other,target]
-}
 function board(neck){
  neck.replaceChildren();
  for(const f of frets){
@@ -430,10 +440,9 @@ function boardNote(p){
  return $('prompt').textContent.includes('♭')&&names[1]?names[1]:names[0]
 }
 function practiceBoard(correct=null){
- if(mode===2){$('neck').replaceChildren();return}
  const neck=$('neck');board(neck);
  for(const p of positions){
- const searching=!done&&mode===0;
+ const searching=!done&&mode!==1;
  const active=searching&&p.s===goal.s;
  const muted=searching&&!revealed?!active:!data.use.includes(p.s);
  const c=cell(neck,p,searching?'button':'div',(muted?' muted':'')+(!p.f?' open':'')+(active?' active':''));
@@ -449,10 +458,11 @@ function practiceBoard(correct=null){
  }
  continue
  }
- if(mode&&p===goal){mark.textContent='?';c.classList.add('target');c.setAttribute('aria-label','Question at '+label(p))}
- if(goal&&!mode){
+ if(mode===1&&p===goal){mark.textContent='?';c.classList.add('target');c.setAttribute('aria-label','Question at '+label(p))}
+ if(searching){
  c.disabled=!data.use.includes(p.s)||(data.dots&&!dots.includes(p.f));
- const ok=active&&p.n===goal.n;
+ if(mode===2&&!active)c.disabled=true;
+ const ok=mode===2?p.i===goal.i:active&&p.n===goal.n;
  if(revealed){
  c.disabled=c.disabled||!ok;
  if(eligible(p)){
@@ -463,7 +473,7 @@ function practiceBoard(correct=null){
  }
  }
  c.onclick=()=>{
- if(done||c.disabled)return;
+ if(done||c.disabled||listening)return;
  if(!revealed)mark.textContent=boardNote(p);
  answer(c,ok,pitch(p),p)
  };
@@ -472,14 +482,14 @@ function practiceBoard(correct=null){
 }
 function ready(){
  goal=null;done=true;
- $('practice').classList.toggle('ear',mode===2);
+ stopSequence();
  $('replay').hidden=true;
  $('prompt').classList.remove('playable');
  $('prompt').title='';
  $('prompt').textContent='Press Next to start';
  $('next').disabled=false;
  $('feedback').textContent='';
- $('hint').textContent=mode===2?(data.sound?'Listen and choose the note you hear.':'Turn on Guitar sound in Settings to start.'):'';
+ $('hint').textContent=mode===2?(data.sound?'Find by Ear · '+data.earLevel+' · Match the exact pitch.':'Turn on Guitar sound in Settings to start.'):'';
  $('next').disabled=mode===2&&!data.sound;
  $('answers').replaceChildren();
  practiceBoard()
@@ -491,14 +501,22 @@ portrait.addEventListener('change',()=>{
  if(mode>=3||!goal)return;
  if(portrait.matches){
  clearTimeout(advanceTimer);
+ if(mode===2){stopSequence();muteVoice()}
  pausedAt=performance.now();
  }else if(pausedAt!==null){
- if(!done)start+=performance.now()-pausedAt;
+ if(!done){
+ if(mode===2&&start===null)earQuestion(true);
+ else{
+ start+=performance.now()-pausedAt;
+ if(mode===2)play(pitch(goal))
+ }
+ }
  else if(data.autoAdvance)advanceTimer=setTimeout(round,1000);
  pausedAt=null
  }
 });
 function round(){
+ stopSequence();
  Object.assign(data,readPart('settings'));
  refreshProgress();
  if(mode===2&&!data.sound){ready();return}
@@ -519,23 +537,22 @@ function round(){
  $('prompt').classList.toggle('playable',data.sound);
  $('prompt').title=data.sound?'Replay note':'';
  const name=notes[goal.n].split('/');
- $('prompt').innerHTML=mode===2?'What note do you hear?':mode?'Name that note':'Find <em>'+name[Math.floor(Math.random()*name.length)]+'</em>';
- $('hint').textContent=mode===2?'Tap Replay to listen again.':mode?'Which note is marked with ?':'On the '+strings[goal.s]+' string';
+ $('prompt').innerHTML=mode===2?'Find by Ear · '+data.earLevel:mode?'Name that note':'Find <em>'+name[Math.floor(Math.random()*name.length)]+'</em>';
+ $('hint').textContent=mode===2?'Match the pitch on the '+strings[goal.s]+' string':mode?'Which note is marked with ?':'On the '+strings[goal.s]+' string';
  $('feedback').textContent='';$('next').disabled=mode===2;done=false;
  practiceBoard();
  const a=$('answers');a.replaceChildren();a.classList.toggle('chromatic',data.sharp);
- const pair=mode===2&&data.twoChoices;
- a.classList.toggle('pair',pair);
- const choices=pair?earPair(goal.n):notes.map((_,n)=>n).filter(n=>data.sharp||notes[n].length===1);
- if(mode)choices.forEach(n=>{
- add(a,'button',notes[n]).onclick=e=>answer(e.currentTarget,n===goal.n,choicePitch(n));
+ if(mode===1)notes.forEach((note,n)=>{
+ if(data.sharp||note.length===1)add(a,'button',note).onclick=e=>answer(e.currentTarget,n===goal.n,choicePitch(n));
  });
+ if(mode===2){start=null;earQuestion(true);return}
  play(pitch(goal));start=performance.now();
 }
 function answer(el,ok,midi,position=goal){
  if(done)return;
  const seconds=(performance.now()-start)/1000;
- play(midi);
+ if(mode===2&&!ok)playSequence([midi,pitch(goal)],500);
+ else play(midi);
  el.classList.add(ok?'good':'bad');
  if(!ok){retried=true;$('feedback').textContent='Try again';return}
  done=true;
@@ -546,7 +563,7 @@ function answer(el,ok,midi,position=goal){
  stat.sum+=seconds;stat.count++;writePart('stats',data.stats);
  }
  $('feedback').textContent='Correct! '+notes[goal.n]+' · '+label(position);
- if(mode!==2)practiceBoard(position);
+ practiceBoard(position);
  $('next').disabled=false;
  if(data.autoAdvance)advanceTimer=setTimeout(round,1000);
 }
@@ -576,7 +593,9 @@ function settings(){
  const value=$('adaptive').value;
  updateSettings({adaptive:value==='strict'?'strict':value==='standard'})
  };
- for(const k of ['sharp','dots','sound','autoAdvance','twoChoices']){
+ $('earLevel').value=data.earLevel;
+ $('earLevel').onchange=()=>updateSettings({earLevel:$('earLevel').value});
+ for(const k of ['sharp','dots','sound','autoAdvance']){
  $(k).checked=data[k];$(k).onchange=()=>{
  updateSettings({[k]:$(k).checked});
  if(k==='sound'&&!data.sound){muteVoice();$('audioWarning').textContent=''}
@@ -628,6 +647,7 @@ window.addEventListener('storage',event=>{
  if(!data.autoAdvance)clearTimeout(advanceTimer);
  if(!data.sound)muteVoice();
  if(mode===3)settings();
+ if(mode===2&&(!data.sound||!goal)){clearTimeout(advanceTimer);ready()}
  }else if(event.key===keys.stats||event.key===keys.lastQuestions)refreshProgress();
  else return;
  if(mode===4)results()
@@ -639,16 +659,16 @@ function menu(open){
 $('menu').onclick=()=>menu(!document.body.classList.contains('menu-open'));
 document.addEventListener('click',e=>{if(!e.target.closest('#menu'))menu(false)});
 function show(i){
- document.body.classList.toggle('training',i<2||i===4);
+ document.body.classList.toggle('training',i<3||i===4);
  document.querySelector(i===4?'#results>.row':'.challenge').prepend($('menu'));
  if(i===mode)return;
  window.scrollTo(0,0);
  clearTimeout(advanceTimer);
+ stopSequence();muteVoice();pausedAt=null;
  mode=i;
  tabs.forEach((t,j)=>t.setAttribute('aria-pressed',j===i));
- $('practice').hidden=i>=2;$('earNotice').hidden=i!==2;$('settings').hidden=i!==3;$('results').hidden=i!==4;
- if(i<2)ready();
- else if(i===2){goal=null;done=true;muteVoice()}
+ $('practice').hidden=i>=3;$('settings').hidden=i!==3;$('results').hidden=i!==4;
+ if(i<3)ready();
  else if(i===3)settings();
  else results()
 }
