@@ -191,6 +191,8 @@ body:not(.training) nav button{padding:4px 1px}
 #neck .revealed span{background:#18232a;color:white;box-shadow:none;font-size:clamp(10px,1.9vw,17px)}
 #neck .revealed.solution span{background:#ffda70;color:#201600;box-shadow:0 0 0 2px #fff3b9}
 #neck .revealed.good span{background:#6df09d;color:#092918}
+#neck .overview span:not(:empty){background:#223438;color:#ecfffa;font-size:clamp(10px,1.9vw,17px);max-height:69%;line-height:1}
+#neck .overview.good span{background:#6df09d;color:#092918}
 #rotate{display:none}
 @media (orientation:portrait){
  header,main{display:none!important}
@@ -212,6 +214,9 @@ body:not(.training) nav button{padding:4px 1px}
 <button id="full" aria-label="Fullscreen" title="Fullscreen">⛶</button>
 </header>
 <main>
+<section id="earNotice" class="panel box" style="text-align:center" hidden>
+<h1>Not implemented yet</h1>
+</section>
 <section id="practice">
 <div class="challenge">
 <button id="menu" aria-label="Training menu" aria-expanded="false">☰</button>
@@ -240,7 +245,7 @@ body:not(.training) nav button{padding:4px 1px}
 <p>Changes apply to all three drills. Standard tuning, open strings through fret 12.</p>
 <button class="reset" id="defaults">Reset to defaults</button>
 <!-- Increment the patch version for each FretTrainer release. -->
-<span style="margin-left:8px;color:var(--dim);font-size:12px">Version 1.0.10</span>
+<span style="margin-left:8px;color:var(--dim);font-size:12px">Version 1.0.12</span>
 </section>
 <section id="results" hidden>
 <div class="row"><div>
@@ -422,15 +427,29 @@ function cell(neck,p,tag,classes){
  return c
 }
 let revealed=false;
-function practiceBoard(){
+function boardNote(p){
+ const names=notes[p.n].split('/');
+ return $('prompt').textContent.includes('♭')&&names[1]?names[1]:names[0]
+}
+function practiceBoard(correct=null){
  if(mode===2){$('neck').replaceChildren();return}
  const neck=$('neck');board(neck);
  for(const p of positions){
- const active=goal&&!mode&&p.s===goal.s;
- const muted=goal&&!mode?!active:!data.use.includes(p.s);
- const c=cell(neck,p,mode||!goal?'div':'button',(muted?' muted':'')+(!p.f?' open':'')+(active?' active':''));
+ const searching=!done&&mode===0;
+ const active=searching&&p.s===goal.s;
+ const muted=searching?!active:!data.use.includes(p.s);
+ const c=cell(neck,p,searching?'button':'div',(muted?' muted':'')+(!p.f?' open':'')+(active?' active':''));
  c.setAttribute('aria-label',label(p));
  const mark=add(c,'span','');
+ if(done){
+ if(eligible(p)){
+ mark.textContent=boardNote(p);
+ c.classList.add('overview');
+ if(p===correct)c.classList.add('good');
+ c.setAttribute('aria-label',label(p)+' · '+mark.textContent)
+ }
+ continue
+ }
  if(mode&&p===goal){mark.textContent='?';c.classList.add('target');c.setAttribute('aria-label','Question at '+label(p))}
  if(goal&&!mode){
  c.disabled=!data.use.includes(p.s)||(data.dots&&!dots.includes(p.f));
@@ -438,8 +457,7 @@ function practiceBoard(){
  if(revealed){
  c.disabled=c.disabled||!ok;
  if(active){
- const spellings=notes[p.n].split('/');
- mark.textContent=spellings[$('prompt').textContent.includes('♭')?1:0]||spellings[0];
+ mark.textContent=boardNote(p);
  c.classList.add('revealed');
  if(!c.disabled)c.classList.add('solution');
  c.setAttribute('aria-label',label(p)+' · '+mark.textContent+(c.disabled?'':' · correct'))
@@ -447,7 +465,7 @@ function practiceBoard(){
  }
  c.onclick=()=>{
  if(done||c.disabled)return;
- if(!revealed)mark.textContent=(p.f||ok)?notes[p.n].split('/')[0]:'×';
+ if(!revealed)mark.textContent=boardNote(p);
  answer(c,ok,pitch(p),p)
  };
  }
@@ -529,7 +547,7 @@ function answer(el,ok,midi,position=goal){
  stat.sum+=seconds;stat.count++;writePart('stats',data.stats);
  }
  $('feedback').textContent='Correct! '+notes[goal.n]+' · '+label(position);
- if(mode===1){const t=document.querySelector('.target');t.classList.add('good');t.firstChild.textContent=notes[goal.n].split('/')[0]}
+ if(mode!==2)practiceBoard(position);
  $('next').disabled=false;
  if(data.autoAdvance)advanceTimer=setTimeout(round,1000);
 }
@@ -610,7 +628,6 @@ window.addEventListener('storage',event=>{
  if(!data.autoAdvance)clearTimeout(advanceTimer);
  if(!data.sound)muteVoice();
  if(mode===3)settings();
- if(mode===2&&!goal)ready()
  }else if(event.key===keys.stats||event.key===keys.lastQuestions)refreshProgress();
  else return;
  if(mode===4)results()
@@ -622,15 +639,18 @@ function menu(open){
 $('menu').onclick=()=>menu(!document.body.classList.contains('menu-open'));
 document.addEventListener('click',e=>{if(!e.target.closest('#menu'))menu(false)});
 function show(i){
- document.body.classList.toggle('training',i!==3);
+ document.body.classList.toggle('training',i<2||i===4);
  document.querySelector(i===4?'#results>.row':'.challenge').prepend($('menu'));
  if(i===mode)return;
  window.scrollTo(0,0);
  clearTimeout(advanceTimer);
  mode=i;
  tabs.forEach((t,j)=>t.setAttribute('aria-pressed',j===i));
- $('practice').hidden=i>2;$('settings').hidden=i!==3;$('results').hidden=i!==4;
- if(i<3)ready();else if(i===3)settings();else results()
+ $('practice').hidden=i>=2;$('earNotice').hidden=i!==2;$('settings').hidden=i!==3;$('results').hidden=i!==4;
+ if(i<2)ready();
+ else if(i===2){goal=null;done=true;muteVoice()}
+ else if(i===3)settings();
+ else results()
 }
 tabs.forEach((t,i)=>t.onclick=()=>show(i));show(0);
 if(location.protocol!=='file:'&&'serviceWorker' in navigator){
