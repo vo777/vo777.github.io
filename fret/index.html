@@ -222,7 +222,7 @@ body:not(.training) #full{font-size:18px}
 </section>
 <header>
 <div class="brand"><svg viewBox="0 0 40 42" aria-hidden="true"><path fill="#46e2c3" d="M2 10 C5 -2 35 -2 38 10 Q40 21 24 38 Q20 42 16 38 Q0 21 2 10"/><path stroke="#0d1418" stroke-width="3" stroke-linecap="round" d="M12 12h16M14 18h12M17 24h6"/></svg>Fret<b>Trainer</b></div>
-<nav><button>Find that note</button><button>Name that note</button><button>Ear training</button><button>Settings</button><button>Results</button></nav>
+<nav><button>Find that note</button><button>Name that note</button><button hidden>Ear training</button><button>Settings</button><button>Results</button></nav>
 <button id="full" aria-label="Fullscreen" title="Fullscreen">⛶</button>
 </header>
 <main>
@@ -250,22 +250,22 @@ body:not(.training) #full{font-size:18px}
 <label class="row"><span>Include sharps and flats<p>Practice all twelve notes, including pairs like C♯ and D♭.</p></span><input type="checkbox" id="sharp"></label>
 <label class="row"><span>Show string names<p>Label the strings beside the fretboard.</p></span><input type="checkbox" id="stringNames"></label>
 <label class="row"><span>Guitar sound<p>Play each question and every answer.</p></span><input type="checkbox" role="switch" id="sound"></label>
-<label class="row"><span>Find by Ear<p>Easy plays frets 0, 5 and 12 first. Normal plays the open string first. Advanced plays only the target.</p></span><select id="earLevel" aria-label="Find by Ear difficulty"><option>Easy</option><option>Normal</option><option>Advanced</option></select></label>
+<label hidden class="row"><span>Find by Ear<p>Easy plays frets 0, 5 and 12 first. Normal plays the open string first. Advanced plays only the target.</p></span><select id="earLevel" aria-label="Find by Ear difficulty"><option>Easy</option><option>Normal</option><option>Advanced</option></select></label>
 <label class="row" id="practiceMode"><span>Adaptive practice<p>Adaptive favors unfamiliar, slow or missed positions. Very selective uses only unplayed positions and the five slowest allowed positions in this drill.</p></span><select id="adaptive" aria-label="Adaptive practice"><option value="off">Random</option><option value="standard">Adaptive</option><option value="strict">Very selective</option></select></label>
 <label class="row"><span>Auto-advance<p>Start the next question 1 second after a correct answer.</p></span><input type="checkbox" role="switch" id="autoAdvance"></label>
 <label class="row dummy"><span>Dummy mode<p>Keep all selected notes visible. Press Next to reveal the answer.</p></span><input type="checkbox" id="dummy"></label>
 </div>
-<p>Changes apply to all three drills. Standard tuning, open strings through fret 12.</p>
+<p>Changes apply to both drills. Standard tuning, open strings through fret 12.</p>
 <button class="reset" id="defaults">Reset to defaults</button>
 <!-- Increment the patch version for each FretTrainer release. -->
-<span style="margin-left:8px;color:var(--dim);font-size:12px">Version 1.0.17</span>
+<span style="margin-left:8px;color:var(--dim);font-size:12px">Version 1.0.18</span>
 </section>
 <section id="results" hidden>
 <div class="row"><div>
 <strong>Average time by position</strong>
 <p>Seconds to the correct answer, including retries. Select a position for details.</p>
 </div>
-<select id="filter" aria-label="Drill"><option>All drills</option><option>Find that note</option><option>Name that note</option><option>Ear training</option></select></div>
+<select id="filter" aria-label="Drill"><option>All drills</option><option>Find that note</option><option>Name that note</option><option>Ear training (history)</option></select></div>
 <div id="map" class="grid neck"></div><div class="grid numbers"></div>
 <div id="detail" role="status"></div>
 <div class="legend">≤ 1 s <i></i> ≥ 8 s</div>
@@ -660,6 +660,9 @@ function settings(){
  }
 }
 function results(){
+ const history=Object.keys(data.stats[2]).length>0;
+ $('filter').options[3].hidden=!history;
+ if(!history&&$('filter').selectedIndex===3)$('filter').selectedIndex=0;
  const index=$('filter').selectedIndex;
  let sum=0,count=0;
  board($('map'));
@@ -694,7 +697,7 @@ $('defaults').onclick=()=>{
  updateSettings(defaults());settings()
 };
 $('reset').onclick=()=>{
- if(!confirm('Delete all results for all three drills? Your practice settings will stay the same.'))return;
+ if(!confirm('Delete all results, including any saved ear training history? Your practice settings will stay the same.'))return;
  data.stats=[{},{},{}];writePart('stats',data.stats);results()
 };
 window.addEventListener('storage',event=>{
