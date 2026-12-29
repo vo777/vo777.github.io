@@ -1,0 +1,441 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#0d1418">
+  <meta name="description" content="Adaptive ear training for intervals, chords, and scale degrees.">
+  <title>EarTrainer</title>
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="icon" href="./icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="./icon.svg">
+  <style>
+    *{box-sizing:border-box}
+    :root{color-scheme:dark;--mint:#46e2c3;--dim:#a2b4bd;--line:#304049;--panel:#172127;--bg:#0d1418;--bad:#f18a86;--good:#6df09d}
+    body{margin:0;min-height:100vh;display:flex;flex-direction:column;background:var(--bg);color:#f3f8fa;font:16px system-ui,-apple-system,Segoe UI,sans-serif}
+    button,select,input{font:inherit}
+    button,select{font-weight:650;color:inherit;background:#233039;border:1px solid #384951;border-radius:12px;padding:12px 16px}
+    button{cursor:pointer;touch-action:manipulation;transition:filter .15s,transform .15s}
+    button:enabled:hover{filter:brightness(1.22)}
+    button:enabled:active{transform:translateY(1px)}
+    button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid white;outline-offset:2px}
+    button:disabled{opacity:.55;cursor:default}
+    header,main{width:min(94%,1020px);margin:auto}
+    header{padding:18px 0 14px;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;gap:18px}
+    .brand{display:flex;align-items:center;gap:9px;white-space:nowrap;font-size:22px;letter-spacing:-.8px;font-weight:800}
+    .brand img{width:34px;height:34px}
+    .brand em{font-style:normal;color:var(--mint)}
+    nav{display:flex;gap:5px;overflow-x:auto;scrollbar-width:thin}
+    nav button{background:none;color:var(--dim);border-color:transparent;padding:10px 12px;white-space:nowrap}
+    nav button[aria-pressed="true"]{background:#173731;color:var(--mint);border-color:#25564c}
+    main{flex:1;padding:20px 0 40px}
+    footer{width:min(94%,1020px);margin:0 auto;text-align:center;border-top:1px solid var(--line);padding:11px 0 calc(12px + env(safe-area-inset-bottom));font-size:12px;color:#84959d}
+    footer span{color:var(--mint);font-weight:700;margin-left:7px}
+    .page{max-width:850px;margin:0 auto}
+    .mode-head{display:flex;align-items:flex-start;justify-content:space-between;gap:14px;margin:10px 0 14px}
+    h1{font-size:clamp(25px,4vw,38px);letter-spacing:-.045em;margin:0;line-height:1.1}
+    h2{font-size:20px;margin:0 0 4px;letter-spacing:-.02em}
+    p{margin:5px 0;color:var(--dim);line-height:1.48}
+    .eyebrow{display:block;font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--dim);font-weight:750;margin-bottom:6px}
+    .card{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:clamp(16px,3vw,25px);margin:12px 0}
+    .question{text-align:center;padding:clamp(19px,4vw,34px)}
+    .question h2{font-size:clamp(20px,3.4vw,29px)}
+    .question p{margin-top:8px}
+    .toolbar{display:flex;justify-content:center;align-items:center;gap:10px;flex-wrap:wrap;margin-top:18px}
+    .primary{background:var(--mint);border-color:var(--mint);color:#09211f;min-width:112px}
+    .subtle{background:#202c32;border-color:#304049;color:#d8e3e7}
+    #replay{padding-inline:13px}
+    #feedback{min-height:27px;text-align:center;font-weight:700;margin:12px 0 2px;color:var(--dim)}
+    #feedback.good{color:var(--good)}
+    #feedback.bad{color:#ffaaa5}
+    #answerArea{margin-top:16px}
+    .answer-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px}
+    .answer-grid button{min-height:49px;padding:9px 5px;font-size:15px}
+    .answer-grid button.selected{border-color:var(--mint);background:#173731;color:var(--mint)}
+    .answer-grid button.correct{border-color:var(--good);background:#1b372b;color:var(--good)}
+    .answer-grid button.incorrect{border-color:#874348;background:#44272c;color:#ffaaa5}
+    .answer-set{margin:12px 0 20px}
+    .answer-set h3{font-size:12px;color:var(--dim);letter-spacing:.12em;text-transform:uppercase;margin:0 0 8px}
+    .answer-set .answer-grid{grid-template-columns:repeat(6,minmax(0,1fr))}
+    .answer-set.down h3{color:#b3c4cc}
+    .answer-set.up h3{color:var(--mint)}
+    .answer-set button{min-height:42px;font-size:14px}
+    .degree-grid{grid-template-columns:repeat(7,minmax(0,1fr))}
+    .two-stage{display:grid;gap:16px}
+    .stage-title{font-size:13px;text-align:center;color:var(--dim);margin:0 0 9px}
+    .context-pill{display:inline-block;border:1px solid #35584f;background:#17312c;border-radius:99px;padding:5px 10px;color:var(--mint);font-weight:700;font-size:13px;margin-top:8px}
+    .hint{font-size:13px;color:var(--dim);text-align:center;margin-top:9px}
+    .row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 0}
+    .row+.row{border-top:1px solid var(--line)}
+    .row p{font-size:13px;margin:3px 0 0}
+    .row label{font-weight:650}
+    input[type=checkbox]{width:22px;height:22px;accent-color:var(--mint);flex:none}
+    .choice-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:10px}
+    .choice-grid label{display:flex;align-items:center;gap:9px;border:1px solid var(--line);border-radius:11px;padding:10px;background:#202c32;font-size:14px}
+    .choice-grid input{margin:0}
+    select{padding:8px 10px;max-width:180px}
+    #settings .card>p{font-size:14px}
+    .settings-actions{display:flex;justify-content:flex-end;margin-top:10px}
+    .reset{color:#ffbbb5}
+    .stats-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:14px 0}
+    .stat{background:#202c32;border:1px solid var(--line);border-radius:13px;padding:13px}
+    .stat b{display:block;font-size:23px;color:var(--mint);line-height:1.2}
+    .stat span{font-size:12px;color:var(--dim)}
+    .result-row{display:grid;grid-template-columns:1fr auto auto;gap:12px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}
+    .result-row:first-of-type{border-top:0}
+    .result-row strong{font-size:14px}
+    .result-row small{color:var(--dim)}
+    .weak-list{display:grid;gap:7px}
+    .weak{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:9px 11px;border-radius:10px;background:#202c32;color:#e4eef1;font-size:14px}
+    .weak span:last-child{color:#ffb3a7;font-weight:700;white-space:nowrap}
+    .empty{text-align:center;padding:20px;color:var(--dim)}
+    .footer-note{text-align:center;font-size:12px;color:#84959d;margin-top:15px}
+    [hidden]{display:none!important}
+    @media(max-width:720px){
+      header{display:block;padding:10px 0 8px}
+      .brand{display:none}
+      nav{gap:2px;margin:0 -2px}
+      nav button{flex:0 0 auto;font-size:12px;padding:9px 10px}
+      main{padding-top:15px}
+      .mode-head{margin-top:3px}
+      .answer-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+      .answer-set .answer-grid{grid-template-columns:repeat(4,minmax(0,1fr))}
+      .degree-grid{grid-template-columns:repeat(7,minmax(0,1fr))}
+      .answer-grid button{min-height:45px;font-size:14px}
+      .degree-grid button{padding:8px 1px;font-size:12px}
+      .stats-grid{gap:6px}
+      .stat{padding:10px 8px}.stat b{font-size:20px}.stat span{font-size:11px}
+    }
+    @media(max-width:390px){
+      .answer-set .answer-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+      .degree-grid{grid-template-columns:repeat(4,minmax(0,1fr))}
+      .result-row{grid-template-columns:1fr auto;gap:3px 8px}
+      .result-row small{grid-column:1}
+    }
+  </style>
+</head>
+<body>
+<header>
+  <div class="brand"><img src="./icon.svg" alt=""><span>Ear<em>Trainer</em></span></div>
+  <nav aria-label="Main navigation">
+    <button data-mode="intervals" aria-pressed="true">Intervals</button>
+    <button data-mode="chords" aria-pressed="false">Chord types</button>
+    <button data-mode="steps" aria-pressed="false">Tell the step</button>
+    <button data-mode="whole" aria-pressed="false">Tell the whole chord</button>
+    <button data-mode="settings" aria-pressed="false">Settings</button>
+    <button data-mode="results" aria-pressed="false">Results</button>
+  </nav>
+</header>
+<main>
+  <section class="page" id="practice">
+    <div class="mode-head"><div><span class="eyebrow" id="eyebrow">Ear training</span><h1 id="modeTitle">Intervals</h1></div><span class="context-pill" id="adaptiveBadge">Adaptive focus on</span></div>
+    <div class="card question">
+      <h2 id="question">Ready when you are</h2>
+      <p id="prompt">Listen closely, then choose your answer.</p>
+      <div class="toolbar"><button id="replay" class="subtle" hidden>Replay sound</button><button id="next" class="primary">Start</button></div>
+    </div>
+    <div id="answerArea" aria-live="polite"></div>
+    <div id="feedback" role="status"></div>
+  </section>
+
+  <section class="page" id="settings" hidden>
+    <div class="mode-head"><div><span class="eyebrow">Personalize practice</span><h1>Settings</h1></div></div>
+    <div class="card">
+      <h2>Adaptive practice</h2>
+      <p>Give more turns to skills and answers that have caused mistakes.</p>
+      <div class="row"><div><label for="adaptive">Adaptive focus</label><p>Prioritize weaker items while keeping some variety.</p></div><input id="adaptive" type="checkbox" checked></div>
+      <div class="row"><div><label for="autoNext">Move on after an answer</label><p>Start the next question automatically after a correct answer.</p></div><input id="autoNext" type="checkbox" checked></div>
+    </div>
+    <div class="card">
+      <h2>Scale and interval range</h2>
+      <p>These settings apply to scale-based exercises and the range of interval questions.</p>
+      <div class="row"><div><label for="scale">Scale</label><p>Used for “Tell the step” and “Tell the whole chord.”</p></div><select id="scale"><option value="major">Major</option><option value="minor">Natural minor</option></select></div>
+      <div class="row"><div><label for="intervalMax">Largest interval</label><p>Questions use semitone distances from 1 up to this value.</p></div><select id="intervalMax"><option value="5">5 semitones</option><option value="7">7 semitones</option><option value="12">12 semitones</option></select></div>
+    </div>
+    <div class="card">
+      <h2>Chord types</h2>
+      <p>Select which qualities to hear in both chord exercises. Seventh means a dominant seventh chord.</p>
+      <div class="choice-grid" id="chordChoices"></div>
+      <div class="hint" id="chordHint"></div>
+    </div>
+    <div class="settings-actions"><button class="subtle" id="resetSettings">Restore defaults</button></div>
+  </section>
+
+  <section class="page" id="results" hidden>
+    <div class="mode-head"><div><span class="eyebrow">Your practice history</span><h1>Results</h1></div><button class="subtle reset" id="resetResults">Reset results</button></div>
+    <div class="card">
+      <h2>Overall</h2>
+      <div class="stats-grid"><div class="stat"><b id="totalQuestions">0</b><span>answers scored</span></div><div class="stat"><b id="overallAccuracy">—</b><span>correct on first try</span></div><div class="stat"><b id="totalMistakes">0</b><span>wrong guesses</span></div></div>
+    </div>
+    <div class="card"><h2>By training tab</h2><div id="modeResults"></div></div>
+    <div class="card"><h2>Items to revisit</h2><p>Items with the most wrong guesses appear first.</p><div id="weakItems" class="weak-list"></div></div>
+  </section>
+</main>
+<footer>Sounds are generated in your browser · Practice history stays on this device <span>v1.0.0</span></footer>
+<script>
+'use strict';
+const $=id=>document.getElementById(id);
+const modeNames={intervals:'Intervals',chords:'Chord types',steps:'Tell the step',whole:'Tell the whole chord'};
+const chordDefs={
+  major:{label:'Major',notes:[0,4,7]},
+  minor:{label:'Minor',notes:[0,3,7]},
+  power:{label:'Power',notes:[0,7]},
+  seventh:{label:'Seventh (dominant 7)',notes:[0,4,7,10]},
+  maj7:{label:'Major seventh',notes:[0,4,7,11]},
+  dim:{label:'Diminished',notes:[0,3,6]},
+  min7:{label:'Minor seventh',notes:[0,3,7,10]}
+};
+const scaleDefs={major:{label:'major',steps:[0,2,4,5,7,9,11]},minor:{label:'natural minor',steps:[0,2,3,5,7,8,10]}};
+const degreeNames=['1st','2nd','3rd','4th','5th','6th','7th'];
+const noteNames=['C','C♯','D','D♯','E','F','F♯','G','G♯','A','A♯','B'];
+const settingsKey='earTrainer.settings.v1',statsKey='earTrainer.stats.v1';
+const defaults=()=>({adaptive:true,autoNext:true,scale:'major',intervalMax:12,chords:['major','minor','power','seventh']});
+function load(key,fallback){try{const value=JSON.parse(localStorage.getItem(key));return value??fallback}catch{return fallback}}
+let prefs={...defaults(),...load(settingsKey,{})};
+if(!Array.isArray(prefs.chords))prefs.chords=defaults().chords;
+let stats=load(statsKey,{});
+let mode='intervals',current=null,firstWrong=0,rootWrong=0,typeWrong=0,rootDone=false,typeDone=false,playToken=0,audio=null,advanceTimer=null;
+let roundStarted=0,rootSelected=null;
+const button=(text,fn,cls='')=>{const b=document.createElement('button');b.type='button';b.textContent=text;if(cls)b.className=cls;b.addEventListener('click',fn);return b};
+const sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+function persistSettings(){try{localStorage.setItem(settingsKey,JSON.stringify(prefs))}catch{}}
+function persistStats(){try{localStorage.setItem(statsKey,JSON.stringify(stats))}catch{}}
+function getAudio(){
+  try{audio??=new (window.AudioContext||window.webkitAudioContext)();if(audio.state==='suspended')audio.resume().catch(()=>{});return audio}catch{return null}
+}
+function tone(midi,when,duration=.8,velocity=.18){
+  const ctx=getAudio();if(!ctx)return;
+  const freq=440*2**((midi-69)/12),amp=ctx.createGain();
+  amp.gain.setValueAtTime(.0001,when);amp.gain.exponentialRampToValueAtTime(velocity,when+.012);amp.gain.exponentialRampToValueAtTime(.0001,when+duration);
+  amp.connect(ctx.destination);
+  for(const [harmonic,level] of [[1,1],[2,.28],[3,.12],[4,.06]]){
+    const osc=ctx.createOscillator(),part=ctx.createGain();
+    osc.type='sine';osc.frequency.setValueAtTime(freq*harmonic,when);
+    part.gain.value=level;osc.connect(part).connect(amp);osc.start(when);osc.stop(when+duration+.03);
+  }
+}
+function stopPlayback(){playToken++;}
+async function playSequence(notes,{gap=540,duration=.62,tail=200}={}){
+  const token=++playToken,ctx=getAudio();
+  if(!ctx)return;
+  for(let i=0;i<notes.length;i++){
+    if(token!==playToken)return false;
+    tone(notes[i],ctx.currentTime,duration,notes.length>1?.13:.2);
+    if(i<notes.length-1)await sleep(gap);
+  }
+  await sleep(tail);
+  return token===playToken;
+}
+function playChord(root,type){
+  const def=chordDefs[type];if(!def)return;
+  const ctx=getAudio();if(!ctx)return;
+  stopPlayback();const now=ctx.currentTime;
+  def.notes.forEach((n,i)=>tone(root+n,now,.95,.31/def.notes.length));
+}
+function playCurrent(){if(!current)return;playQuestion(current)}
+function scale(){return scaleDefs[prefs.scale]||scaleDefs.major}
+function makeId(skill,item){return skill+'|'+item}
+function itemStats(skill,item){return stats[makeId(skill,item)]||{seen:0,first:0,misses:0,seconds:0}}
+function record(skill,item,first,misses,seconds){
+  const key=makeId(skill,item),s=stats[key]||{seen:0,first:0,misses:0,seconds:0};
+  s.seen++;if(first)s.first++;s.misses+=misses;s.seconds+=seconds;stats[key]=s;persistStats();
+}
+function weight(skill,item){
+  if(!prefs.adaptive)return 1;
+  const s=itemStats(skill,item);
+  if(!s.seen)return 3;
+  const missRate=s.misses/Math.max(1,s.seen+s.misses);
+  return .8+4.5*missRate+2/Math.sqrt(s.seen+1);
+}
+function pickWeighted(items,skill,idFn,lastId){
+  let pool=items.filter(x=>idFn(x)!==lastId);if(!pool.length)pool=items.slice();
+  const ws=pool.map(x=>weight(skill,idFn(x))),total=ws.reduce((a,b)=>a+b,0);let n=Math.random()*total;
+  for(let i=0;i<pool.length;i++){n-=ws[i];if(n<=0)return pool[i]}return pool.at(-1);
+}
+function noteMidi(pc,octave=4){return 12*(octave+1)+pc}
+function randomMidi(){return noteMidi(Math.floor(Math.random()*12),3+Math.floor(Math.random()*2))}
+function intervalItems(){const arr=[];for(let d=1;d<=Number(prefs.intervalMax);d++)for(const dir of [-1,1])arr.push({d,dir,id:`${dir}:${d}`});return arr}
+function chordItems(){return prefs.chords.map(type=>({type,id:type}))}
+function degreeItems(){return scale().steps.map((semitones,i)=>({degree:i+1,semitones,id:`${prefs.scale}:${i+1}`}))}
+function rootMidi(){return noteMidi(0,4)}
+function setupQuestion(){
+  if(mode==='intervals'){
+    current=pickWeighted(intervalItems(),'interval',x=>x.id,current?.id);
+    const low=48+(current.dir<0?current.d:0),high=71-(current.dir>0?current.d:0);
+    current.base=low+Math.floor(Math.random()*(high-low+1));
+  }
+  if(mode==='chords')current={...pickWeighted(chordItems(),'chord',x=>x.id,current?.id),base:randomMidi()};
+  if(mode==='steps')current={...pickWeighted(degreeItems(),'step',x=>x.id,current?.id),base:randomMidi()};
+  if(mode==='whole'){
+    const d=pickWeighted(degreeItems(),'wholeRoot',x=>x.id,current?.degreeId);
+    const c=pickWeighted(chordItems(),'wholeType',x=>x.id,current?.typeId);
+    current={degree:d.degree,semitones:d.semitones,degreeId:d.id,type:c.type,typeId:c.id,base:randomMidi()};
+  }
+  firstWrong=0;rootWrong=0;typeWrong=0;rootDone=false;typeDone=false;rootSelected=null;roundStarted=performance.now();
+  $('question').textContent=mode==='intervals'?'How far did the second note move?':mode==='chords'?'Which chord quality did you hear?':mode==='steps'?'Which scale degree was the final note?':'Identify both the root degree and chord quality.';
+  $('prompt').textContent=mode==='intervals'?'Choose the semitone distance and direction.':mode==='chords'?'Listen to the whole chord, then name its quality.':mode==='steps'?`Listen to the ${scale().label} scale, then identify the separate note.`:`Listen to the ${scale().label} scale, then the chord. Identify its root and quality.`;
+  $('replay').hidden=false;$('next').textContent='Next';$('next').classList.remove('primary');$('next').classList.add('subtle');$('next').disabled=true;
+  $('feedback').textContent='';$('feedback').className='';renderAnswers();playQuestion(current);
+}
+async function playQuestion(q){
+  $('replay').disabled=true;
+  if(mode==='intervals'){
+    const first=q.base,second=first+q.dir*q.d;
+    await playSequence([first,second],{gap:650,duration:.55,tail:650});
+  }else if(mode==='chords'){
+    playChord(q.base,q.type);const token=playToken;await sleep(950);if(token!==playToken)return;
+  }else if(mode==='steps'){
+    const base=q.base,scaleNotes=scale().steps.map(s=>base+s).concat(base+12);
+    if(!await playSequence(scaleNotes,{gap:365,duration:.34,tail:350}))return;
+    if(!await playSequence([base+q.semitones],{duration:.65,tail:650}))return;
+  }else if(mode==='whole'){
+    const base=q.base,scaleNotes=scale().steps.map(s=>base+s).concat(base+12);
+    if(!await playSequence(scaleNotes,{gap:310,duration:.28,tail:330}))return;
+    playChord(base+q.semitones,q.type);const token=playToken;await sleep(1050);if(token!==playToken)return;
+  }
+  $('replay').disabled=false;
+}
+function feedback(text,kind=''){$('feedback').textContent=text;$('feedback').className=kind}
+function finishSingle(skill,item,misses,answerLabel){
+  const first=misses===0,seconds=(performance.now()-roundStarted)/1000;
+  record(skill,item,first,misses,seconds);$('next').disabled=false;
+  feedback(first?`Correct — ${answerLabel}.`:`Correct — ${answerLabel}. Keep that one in practice.`,first?'good':'bad');
+  if(prefs.autoNext)advanceTimer=setTimeout(setupQuestion,1050);
+}
+function intervalAnswer(q){
+  const root=$('answerArea');root.replaceChildren();
+  for(const [dir,label] of [[-1,'Down'],[1,'Up']]){
+    const group=document.createElement('div');group.className='answer-set '+(dir>0?'up':'down');
+    const h=document.createElement('h3');h.textContent=label;group.append(h);
+    const grid=document.createElement('div');grid.className='answer-grid';
+    for(let d=1;d<=Number(prefs.intervalMax);d++){
+      const b=button(`${dir>0?'↑':'↓'} ${d}`,()=>{
+        if(b.disabled)return;
+        const ok=q.dir===dir&&q.d===d;
+        if(!ok){firstWrong++;b.classList.add('incorrect');feedback('Not quite. Listen again or choose another answer.','bad');return}
+        b.classList.add('correct');finishSingle('interval',q.id,firstWrong,`${d} semitones ${dir>0?'up':'down'}`);
+        grid.querySelectorAll('button').forEach(x=>x.disabled=true);
+      });grid.append(b);
+    }
+    group.append(grid);root.append(group);
+  }
+}
+function chordAnswer(q){
+  const grid=document.createElement('div');grid.className='answer-grid';
+  for(const type of prefs.chords){const b=button(chordDefs[type].label,()=>{
+    const ok=type===q.type;
+    if(!ok){firstWrong++;b.classList.add('incorrect');feedback('Not quite. Listen again or try another quality.','bad');return}
+    b.classList.add('correct');finishSingle('chord',q.id,firstWrong,chordDefs[type].label);
+    grid.querySelectorAll('button').forEach(x=>x.disabled=true);
+  });grid.append(b)}
+  $('answerArea').replaceChildren(grid);
+}
+function degreeAnswer(q,skill='step',stage=''){
+  const grid=document.createElement('div');grid.className='answer-grid degree-grid';
+  for(let d=1;d<=7;d++){const b=button(degreeNames[d-1],()=>{
+    const ok=d===q.degree;
+    if(!ok){
+      if(skill==='step')firstWrong++;else rootWrong++;
+      b.classList.add('incorrect');feedback('Not quite. Listen again or choose another degree.','bad');return;
+    }
+    b.classList.add('correct');grid.querySelectorAll('button').forEach(x=>x.disabled=true);
+    if(skill==='step')finishSingle('step',q.id,firstWrong,`${degreeNames[d-1]} degree`);
+    else{
+      rootDone=true;rootSelected=d;record('wholeRoot',q.degreeId,rootWrong===0,rootWrong,(performance.now()-roundStarted)/1000);
+      feedback(`${degreeNames[d-1]} degree selected. Now identify the chord quality.`,'good');renderWholeType(q);
+    }
+  });grid.append(b)}
+  return grid;
+}
+function renderWholeType(q){
+  const area=$('answerArea');area.replaceChildren();
+  const chosen=document.createElement('p');chosen.className='stage-title';chosen.textContent=`Root: ${degreeNames[rootSelected-1]} degree · now choose the quality`;
+  const grid=document.createElement('div');grid.className='answer-grid';
+  for(const type of prefs.chords){const b=button(chordDefs[type].label,()=>{
+    if(type!==q.type){typeWrong++;b.classList.add('incorrect');feedback('That quality does not match. Listen again or try another.','bad');return}
+    typeDone=true;b.classList.add('correct');grid.querySelectorAll('button').forEach(x=>x.disabled=true);
+    record('wholeType',q.typeId,typeWrong===0,typeWrong,(performance.now()-roundStarted)/1000);
+    const allFirst=rootWrong===0&&typeWrong===0;
+    feedback(`Correct — ${degreeNames[q.degree-1]} degree, ${chordDefs[q.type].label}.`,allFirst?'good':'bad');
+    $('next').disabled=false;
+    if(prefs.autoNext)advanceTimer=setTimeout(setupQuestion,1050);
+  });grid.append(b)}
+  area.append(chosen,grid);
+}
+function renderAnswers(){
+  const area=$('answerArea');area.replaceChildren();
+  if(mode==='intervals')intervalAnswer(current);
+  if(mode==='chords')chordAnswer(current);
+  if(mode==='steps')area.append(degreeAnswer(current));
+  if(mode==='whole'){
+    const stage=document.createElement('p');stage.className='stage-title';stage.textContent='First: identify the scale degree of the chord root.';
+    area.append(stage,degreeAnswer(current,'wholeRoot'));
+  }
+}
+function ready(){
+  clearTimeout(advanceTimer);stopPlayback();current=null;
+  $('question').textContent='Ready when you are';
+  $('prompt').textContent=mode==='whole'?`You will hear the ${scale().label} scale, then a chord.`:mode==='steps'?`You will hear the ${scale().label} scale, then one note.`:'Listen to the sound and choose your answer.';
+  $('answerArea').replaceChildren();$('feedback').textContent='';$('feedback').className='';
+  $('replay').hidden=true;$('next').textContent='Start';$('next').className='primary';$('next').disabled=false;
+}
+function showMode(nextMode){
+  clearTimeout(advanceTimer);stopPlayback();mode=nextMode;
+  $('practice').hidden=nextMode==='settings'||nextMode==='results';$('settings').hidden=nextMode!=='settings';$('results').hidden=nextMode!=='results';
+  document.querySelectorAll('nav [data-mode]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.mode===nextMode)));
+  if(modeNames[nextMode]){$('modeTitle').textContent=modeNames[nextMode];$('eyebrow').textContent='Ear training';$('adaptiveBadge').hidden=false;ready()}
+  else if(nextMode==='settings'){$('adaptiveBadge').hidden=true;renderSettings()}
+  else{$('adaptiveBadge').hidden=true;renderResults()}
+  window.scrollTo({top:0,behavior:'smooth'});
+}
+function renderSettings(){
+  $('adaptive').checked=!!prefs.adaptive;$('autoNext').checked=!!prefs.autoNext;
+  $('scale').value=prefs.scale;$('intervalMax').value=String(prefs.intervalMax);
+  const root=$('chordChoices');root.replaceChildren();
+  for(const [id,def] of Object.entries(chordDefs)){
+    const label=document.createElement('label'),input=document.createElement('input');input.type='checkbox';input.checked=prefs.chords.includes(id);input.value=id;
+    input.addEventListener('change',()=>{
+      if(input.checked)prefs.chords=[...new Set([...prefs.chords,id])];
+      else if(prefs.chords.length>2)prefs.chords=prefs.chords.filter(x=>x!==id);
+      else{input.checked=true;$('chordHint').textContent='Keep at least two chord types selected.';return}
+      persistSettings();renderSettings();
+    });label.append(input,document.createTextNode(def.label));root.append(label);
+  }
+  $('chordHint').textContent=`${prefs.chords.length} chord ${prefs.chords.length===1?'type':'types'} selected.`;
+}
+function modeRecords(skill){return Object.entries(stats).filter(([key])=>key.startsWith(skill+'|')).map(([key,value])=>({id:key.split('|')[1],...value}))}
+function summaryFor(skills){return skills.flatMap(modeRecords).reduce((a,s)=>({seen:a.seen+s.seen,first:a.first+s.first,misses:a.misses+s.misses}),{seen:0,first:0,misses:0})}
+function labelForItem(skill,id){
+  if(skill==='interval') {const [dir,d]=id.split(':');return `${d} semitones ${dir==='1'?'up':'down'}`}
+  if(skill==='chord'||skill==='wholeType')return chordDefs[id]?.label||id;
+  if(skill==='step'||skill==='wholeRoot'){const d=Number(id.split(':').at(-1));return `${scaleDefs[id.split(':')[0]]?.label||'scale'} · ${degreeNames[d-1]} degree`}
+  return id;
+}
+function renderResults(){
+  const all=summaryFor(['interval','chord','step','wholeRoot','wholeType']);
+  $('totalQuestions').textContent=all.seen;$('overallAccuracy').textContent=all.seen?Math.round(100*all.first/all.seen)+'%':'—';$('totalMistakes').textContent=all.misses;
+  const groups=[['Intervals',['interval']],['Chord types',['chord']],['Tell the step',['step']],['Tell the whole chord',['wholeRoot','wholeType']]],rows=$('modeResults');rows.replaceChildren();
+  for(const [name,skills] of groups){const s=summaryFor(skills),line=document.createElement('div');line.className='result-row';
+    const label=document.createElement('div'),title=document.createElement('strong'),small=document.createElement('small'),accuracy=document.createElement('b'),miss=document.createElement('span');
+    title.textContent=name;small.textContent=`${s.seen} answered`;accuracy.textContent=s.seen?Math.round(100*s.first/s.seen)+'%':'—';miss.textContent=`${s.misses} misses`;
+    label.append(title,small);line.append(label,accuracy,miss);rows.append(line);
+  }
+  const weak=$('weakItems'),items=Object.entries(stats).map(([key,s])=>{const [skill,id]=key.split('|');return {skill,id,...s}}).filter(x=>x.misses>0).sort((a,b)=>b.misses-a.misses||a.first-b.first).slice(0,10);
+  weak.replaceChildren();
+  if(!items.length){const empty=document.createElement('div');empty.className='empty';empty.textContent='No trouble spots yet. Your saved practice history will appear here.';weak.append(empty)}
+  else for(const item of items){const row=document.createElement('div');row.className='weak';const name=document.createElement('span'),miss=document.createElement('span');name.textContent=(item.skill==='interval'?'Interval':item.skill==='chord'?'Chord type':item.skill==='step'?'Scale degree':item.skill==='wholeRoot'?'Chord root':'Whole chord type')+' · '+labelForItem(item.skill,item.id);miss.textContent=`${item.misses} ${item.misses===1?'miss':'misses'}`;row.append(name,miss);weak.append(row)}
+}
+document.querySelectorAll('nav [data-mode]').forEach(b=>b.addEventListener('click',()=>showMode(b.dataset.mode)));
+$('next').addEventListener('click',()=>{clearTimeout(advanceTimer);setupQuestion()});
+$('replay').addEventListener('click',()=>playCurrent());
+$('adaptive').addEventListener('change',e=>{prefs.adaptive=e.target.checked;persistSettings();$('adaptiveBadge').textContent=prefs.adaptive?'Adaptive focus on':'Adaptive focus off'});
+$('autoNext').addEventListener('change',e=>{prefs.autoNext=e.target.checked;persistSettings();if(!prefs.autoNext)clearTimeout(advanceTimer)});
+$('scale').addEventListener('change',e=>{prefs.scale=e.target.value;persistSettings()});
+$('intervalMax').addEventListener('change',e=>{prefs.intervalMax=Number(e.target.value);persistSettings()});
+$('resetSettings').addEventListener('click',()=>{prefs=defaults();persistSettings();renderSettings();$('adaptiveBadge').textContent='Adaptive focus on'});
+$('resetResults').addEventListener('click',()=>{if(!confirm('Reset all saved ear training results on this device?'))return;stats={};persistStats();renderResults()});
+if(location.protocol!=='file:'&&'serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>{});
+showMode('intervals');
+</script>
+</body>
+</html>
