@@ -73,6 +73,10 @@
     .choice-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:10px}
     .choice-grid label{display:flex;align-items:center;gap:9px;border:1px solid var(--line);border-radius:11px;padding:10px;background:#202c32;font-size:14px}
     .choice-grid input{margin:0}
+    .interval-grid{grid-template-columns:repeat(4,minmax(0,1fr))}
+    .interval-grid label{justify-content:center;padding:9px 5px;font-size:13px}
+    .scale-step-grid{grid-template-columns:repeat(4,minmax(0,1fr))}
+    .scale-step-grid label{justify-content:center;padding:9px 5px}
     select{padding:8px 10px;max-width:180px}
     #settings .card>p{font-size:14px}
     .settings-actions{display:flex;justify-content:flex-end;margin-top:10px}
@@ -101,6 +105,7 @@
       .answer-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
       .answer-set .answer-grid{grid-template-columns:repeat(4,minmax(0,1fr))}
       .degree-grid{grid-template-columns:repeat(7,minmax(0,1fr))}
+      .interval-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
       .answer-grid button{min-height:45px;font-size:14px}
       .degree-grid button{padding:8px 1px;font-size:12px}
       .stats-grid{gap:6px}
@@ -147,11 +152,22 @@
       <div class="row"><div><label for="autoNext">Move on after an answer</label><p>Start the next question automatically after a correct answer.</p></div><input id="autoNext" type="checkbox" checked></div>
     </div>
     <div class="card">
-      <h2>Scale and interval range</h2>
-      <p>These settings apply to scale-based exercises and the range of interval questions.</p>
+      <h2>Scale settings</h2>
+      <p>These settings apply to “Tell the step” and “Tell the whole chord.”</p>
       <div class="row"><div><label for="scale">Scale</label><p>Used for “Tell the step” and “Tell the whole chord.”</p></div><select id="scale"><option value="major">Major</option><option value="minor">Natural minor</option></select></div>
       <div class="row"><div><label for="scaleSpan">Scale range</label><p>Practice the full octave or only scale degrees 1 through 5.</p></div><select id="scaleSpan"><option value="octave">Full octave</option><option value="fifth">Up to the 5th</option></select></div>
-      <div class="row"><div><label for="intervalMax">Largest interval</label><p>Questions use every distance up to this value, both up and down.</p></div><select id="intervalMax"><option value="3">±3 semitones</option><option value="5">±5 semitones</option><option value="7">±7 semitones</option><option value="12">±12 semitones</option></select></div>
+    </div>
+    <div class="card">
+      <h2>Scale steps to test</h2>
+      <p>Choose which scale degrees can be questions in “Tell the step” and “Tell the whole chord.”</p>
+      <div class="choice-grid scale-step-grid" id="scaleStepChoices"></div>
+      <div class="hint" id="scaleStepHint"></div>
+    </div>
+    <div class="card">
+      <h2>Intervals</h2>
+      <p>Choose the semitone distances to practice. Each selected distance is asked both up and down.</p>
+      <div class="choice-grid interval-grid" id="intervalChoices"></div>
+      <div class="hint" id="intervalHint"></div>
     </div>
     <div class="card">
       <h2>Chord types</h2>
@@ -172,7 +188,7 @@
     <div class="card"><h2>Items to revisit</h2><p>Items with the most wrong guesses appear first.</p><div id="weakItems" class="weak-list"></div></div>
   </section>
 </main>
-<footer>Sounds are generated in your browser · Practice history stays on this device <span>v1.0.2</span></footer>
+<footer>Sounds are generated in your browser · Practice history stays on this device <span>v1.0.4</span></footer>
 <script>
 'use strict';
 const $=id=>document.getElementById(id);
@@ -190,9 +206,22 @@ const scaleDefs={major:{label:'major',steps:[0,2,4,5,7,9,11]},minor:{label:'natu
 const degreeNames=['1st','2nd','3rd','4th','5th','6th','7th'];
 const noteNames=['C','C♯','D','D♯','E','F','F♯','G','G♯','A','A♯','B'];
 const settingsKey='earTrainer.settings.v1',statsKey='earTrainer.stats.v1';
-const defaults=()=>({adaptive:true,autoNext:true,scale:'major',scaleSpan:'octave',intervalMax:12,chords:['major','minor','power','seventh']});
+const defaults=()=>({adaptive:true,autoNext:true,scale:'major',scaleSpan:'octave',scaleSteps:[1,4,7],intervalSteps:Array.from({length:12},(_,i)=>i+1),chords:['major','minor','power','seventh']});
 function load(key,fallback){try{const value=JSON.parse(localStorage.getItem(key));return value??fallback}catch{return fallback}}
-let prefs={...defaults(),...load(settingsKey,{})};
+const savedPrefs=load(settingsKey,{});
+let prefs={...defaults(),...savedPrefs};
+if(!Array.isArray(savedPrefs.intervalSteps)){
+  const oldMax=Math.max(1,Math.min(12,Number(savedPrefs.intervalMax)||12));
+  prefs.intervalSteps=Array.from({length:oldMax},(_,i)=>i+1);
+}else{
+  prefs.intervalSteps=[...new Set(savedPrefs.intervalSteps.map(Number).filter(n=>Number.isInteger(n)&&n>=1&&n<=12))].sort((a,b)=>a-b);
+  if(!prefs.intervalSteps.length)prefs.intervalSteps=defaults().intervalSteps;
+}
+if(Array.isArray(savedPrefs.scaleSteps)){
+  prefs.scaleSteps=[...new Set(savedPrefs.scaleSteps.map(Number).filter(n=>Number.isInteger(n)&&n>=1&&n<=7))].sort((a,b)=>a-b);
+  if(!prefs.scaleSteps.length)prefs.scaleSteps=defaults().scaleSteps;
+}
+delete prefs.intervalMax;
 if(!Array.isArray(prefs.chords))prefs.chords=defaults().chords;
 let stats=load(statsKey,{});
 let mode='intervals',current=null,firstWrong=0,rootWrong=0,typeWrong=0,rootDone=false,typeDone=false,playToken=0,audio=null,advanceTimer=null;
@@ -255,7 +284,7 @@ function pickWeighted(items,skill,idFn,lastId){
 }
 function noteMidi(pc,octave=4){return 12*(octave+1)+pc}
 function randomMidi(){return noteMidi(Math.floor(Math.random()*12),3+Math.floor(Math.random()*2))}
-function intervalItems(){const arr=[];for(let d=1;d<=Number(prefs.intervalMax);d++)for(const dir of [-1,1])arr.push({d,dir,id:`${dir}:${d}`});return arr}
+function intervalItems(){const arr=[];for(const d of prefs.intervalSteps)for(const dir of [-1,1])arr.push({d,dir,id:`${dir}:${d}`});return arr}
 function chordItems(){return prefs.chords.map(type=>({type,id:type}))}
 function scaleDegreeCount(){return prefs.scaleSpan==='fifth'?5:7}
 function scaleSequence(base){
@@ -263,7 +292,7 @@ function scaleSequence(base){
   if(count===7)notes.push(base+12);
   return notes;
 }
-function degreeItems(){return scale().steps.slice(0,scaleDegreeCount()).map((semitones,i)=>({degree:i+1,semitones,id:`${prefs.scale}:${i+1}`}))}
+function degreeItems(){return prefs.scaleSteps.filter(degree=>degree<=scaleDegreeCount()).map(degree=>({degree,semitones:scale().steps[degree-1],id:`${prefs.scale}:${degree}`}))}
 function rootMidi(){return noteMidi(0,4)}
 function setupQuestion(){
   if(mode==='intervals'){
@@ -339,7 +368,7 @@ function chordAnswer(q){
 }
 function degreeAnswer(q,skill='step',stage=''){
   const grid=document.createElement('div');grid.className='answer-grid degree-grid';
-  for(let d=1;d<=scaleDegreeCount();d++){const b=button(degreeNames[d-1],()=>{
+  for(const item of degreeItems()){const d=item.degree,b=button(degreeNames[d-1],()=>{
     const ok=d===q.degree;
     if(!ok){
       if(skill==='step')firstWrong++;else rootWrong++;
@@ -397,7 +426,35 @@ function showMode(nextMode){
 }
 function renderSettings(){
   $('adaptive').checked=!!prefs.adaptive;$('autoNext').checked=!!prefs.autoNext;
-  $('scale').value=prefs.scale;$('scaleSpan').value=prefs.scaleSpan;$('intervalMax').value=String(prefs.intervalMax);
+  $('scale').value=prefs.scale;$('scaleSpan').value=prefs.scaleSpan;
+  const steps=$('scaleStepChoices');steps.replaceChildren();
+  for(let n=1;n<=7;n++){
+    const label=document.createElement('label'),input=document.createElement('input');
+    input.type='checkbox';input.checked=prefs.scaleSteps.includes(n);input.disabled=n>scaleDegreeCount();input.value=String(n);
+    input.addEventListener('change',()=>{
+      if(input.checked)prefs.scaleSteps=[...new Set([...prefs.scaleSteps,n])].sort((a,b)=>a-b);
+      else if(prefs.scaleSteps.length>1)prefs.scaleSteps=prefs.scaleSteps.filter(x=>x!==n);
+      else{input.checked=true;$('scaleStepHint').textContent='Keep at least one scale step selected.';return}
+      persistSettings();renderSettings();
+    });
+    label.append(input,document.createTextNode(degreeNames[n-1]));steps.append(label);
+  }
+  const activeSteps=prefs.scaleSteps.filter(n=>n<=scaleDegreeCount());
+  const hiddenSteps=prefs.scaleSteps.filter(n=>n>scaleDegreeCount());
+  $('scaleStepHint').textContent=`${activeSteps.length} selected for practice${hiddenSteps.length?` · ${hiddenSteps.map(n=>degreeNames[n-1]).join(' and ')} available with Full octave`:''}.`;
+  const intervals=$('intervalChoices');intervals.replaceChildren();
+  for(let n=1;n<=12;n++){
+    const label=document.createElement('label'),input=document.createElement('input');
+    input.type='checkbox';input.checked=prefs.intervalSteps.includes(n);input.value=String(n);
+    input.addEventListener('change',()=>{
+      if(input.checked)prefs.intervalSteps=[...new Set([...prefs.intervalSteps,n])].sort((a,b)=>a-b);
+      else if(prefs.intervalSteps.length>1)prefs.intervalSteps=prefs.intervalSteps.filter(x=>x!==n);
+      else{input.checked=true;$('intervalHint').textContent='Keep at least one interval selected.';return}
+      persistSettings();renderSettings();
+    });
+    label.append(input,document.createTextNode(`${n} ${n===1?'semitone':'semitones'}`));intervals.append(label);
+  }
+  $('intervalHint').textContent=`${prefs.intervalSteps.length} ${prefs.intervalSteps.length===1?'distance':'distances'} selected · up and down.`;
   const root=$('chordChoices');root.replaceChildren();
   for(const [id,def] of Object.entries(chordDefs)){
     const label=document.createElement('label'),input=document.createElement('input');input.type='checkbox';input.checked=prefs.chords.includes(id);input.value=id;
@@ -438,8 +495,13 @@ $('replay').addEventListener('click',()=>playCurrent());
 $('adaptive').addEventListener('change',e=>{prefs.adaptive=e.target.checked;persistSettings();$('adaptiveBadge').textContent=prefs.adaptive?'Adaptive focus on':'Adaptive focus off'});
 $('autoNext').addEventListener('change',e=>{prefs.autoNext=e.target.checked;persistSettings();if(!prefs.autoNext)clearTimeout(advanceTimer)});
 $('scale').addEventListener('change',e=>{prefs.scale=e.target.value;persistSettings()});
-$('scaleSpan').addEventListener('change',e=>{prefs.scaleSpan=e.target.value;persistSettings()});
-$('intervalMax').addEventListener('change',e=>{prefs.intervalMax=Number(e.target.value);persistSettings()});
+$('scaleSpan').addEventListener('change',e=>{
+  const next=e.target.value;
+  if(next==='fifth'&&!prefs.scaleSteps.some(n=>n<=5)){
+    e.target.value=prefs.scaleSpan;$('scaleStepHint').textContent='Select at least one degree from 1st to 5th first.';return;
+  }
+  prefs.scaleSpan=next;persistSettings();renderSettings();
+});
 $('resetSettings').addEventListener('click',()=>{prefs=defaults();persistSettings();renderSettings();$('adaptiveBadge').textContent='Adaptive focus on'});
 $('resetResults').addEventListener('click',()=>{if(!confirm('Reset all saved ear training results on this device?'))return;stats={};persistStats();renderResults()});
 if(location.protocol!=='file:'&&'serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>{});
