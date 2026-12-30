@@ -89,13 +89,14 @@
     .result-row:first-of-type{border-top:0}
     .result-row strong{font-size:14px}
     .result-row small{color:var(--dim)}
-    .heatmap-wrap{overflow:auto;margin-top:12px;border:1px solid var(--line);border-radius:12px}
-    .heatmap{border-collapse:separate;border-spacing:2px;min-width:max-content;padding:5px;font-variant-numeric:tabular-nums}
-    .heatmap th{position:sticky;top:0;background:var(--panel);color:var(--dim);font-size:10px;font-weight:650;padding:3px;white-space:nowrap}
-    .heatmap th.octave-band{color:var(--mint);font-size:11px;letter-spacing:.04em}
-    .heatmap th.row-head{left:0;z-index:2;min-width:30px}
-    .heatmap th.corner{left:0;z-index:3}
-    .heatmap td{width:31px;height:27px;text-align:center;border-radius:5px;background:#202c32;color:#eef7f7;font-size:10px}
+    .heatmap-wrap{width:100%;margin-top:12px;border:1px solid var(--line);border-radius:12px;overflow:hidden}
+    .heatmap{border-collapse:separate;border-spacing:1px;width:100%;table-layout:fixed;padding:3px;font-variant-numeric:tabular-nums}
+    .heatmap th{background:var(--panel);color:var(--dim);font-size:9px;font-weight:650;padding:2px;white-space:nowrap;overflow:hidden;text-align:center}
+    .heatmap th.octave-band{color:var(--mint);font-size:10px;letter-spacing:.02em}
+    .heatmap th.octave-side{width:37px;color:var(--mint);font-size:9px;white-space:normal;line-height:1.1}
+    .heatmap th.row-head{width:24px;padding:0}
+    .heatmap th.corner{width:37px;white-space:normal;line-height:1.1}
+    .heatmap td{height:17px;padding:0;text-align:center;border-radius:2px;background:#202c32;font-size:0}
     .heatmap .octave-col-start{border-left:3px solid var(--mint)}
     .heatmap tr.octave-row-start>th,.heatmap tr.octave-row-start>td{border-top:3px solid var(--mint)}
     .heatmap td.heat-1{background:#215544}.heatmap td.heat-2{background:#5b7137}.heatmap td.heat-3{background:#97742c}.heatmap td.heat-4{background:#a55332}.heatmap td.heat-5{background:#873a42}
@@ -197,11 +198,11 @@
       <div class="stats-grid"><div class="stat"><b id="totalQuestions">0</b><span>answers scored</span></div><div class="stat"><b id="overallAccuracy">—</b><span>correct on first try</span></div><div class="stat"><b id="totalMistakes">0</b><span>wrong guesses</span></div></div>
     </div>
     <div class="card"><h2>By training tab</h2><div id="modeResults"></div></div>
-    <div class="card"><h2>Guitar-range interval response time</h2><p>Notes span E2 (open 6th string) to G5 (1st string, fret 15). Rows are the first note; columns are the second. Labels show letters and octaves only; adjacent repeated letters are separate chromatic semitones. Each cell averages time to a correct answer, plus 2 seconds for each wrong guess. Adaptive focus favors unexplored pairs and pairs with longer times. Thick lines mark octave boundaries.</p><div id="intervalHeatmap"></div></div>
+    <div class="card"><h2>Guitar-range interval response time</h2><p>Notes span E2 (open 6th string) to G5 (1st string, fret 15). Rows are the first note; columns are the second. Letter labels appear only at natural notes; unlabeled cells still represent chromatic notes. Each cell averages time to a correct answer, plus 2 seconds for each wrong guess. Adaptive focus favors unexplored pairs and pairs with longer times. Thick lines mark octave boundaries.</p><div id="intervalHeatmap"></div></div>
     <div class="card"><h2>Items to revisit</h2><p>Items with the most wrong guesses appear first.</p><div id="weakItems" class="weak-list"></div></div>
   </section>
 </main>
-<footer>Sounds are generated in your browser · Practice history stays on this device <span>v1.0.13</span></footer>
+<footer>Sounds are generated in your browser · Practice history stays on this device <span>v1.0.16</span></footer>
 <script>
 'use strict';
 const $=id=>document.getElementById(id);
@@ -512,23 +513,26 @@ function renderResults(){
   if(!items.length){const empty=document.createElement('div');empty.className='empty';empty.textContent='No trouble spots yet. Your saved practice history will appear here.';weak.append(empty)}
   else for(const item of items){const row=document.createElement('div');row.className='weak';const name=document.createElement('span'),miss=document.createElement('span');name.textContent=(item.skill==='interval'?'Interval':item.skill==='chord'?'Chord type':item.skill==='step'?'Scale degree':item.skill==='wholeRoot'?'Chord root':'Whole chord type')+' · '+labelForItem(item.skill,item.id);miss.textContent=`${item.misses} ${item.misses===1?'miss':'misses'}`;row.append(name,miss);weak.append(row)}
 }
-function noteLabel(midi){const letter=['C','C','D','D','E','F','F','G','G','A','A','B'][midi%12];return `${letter}${Math.floor(midi/12)-1}`}
+function noteLabel(midi){return ({0:'C',2:'D',4:'E',5:'F',7:'G',9:'A',11:'B'})[midi%12]||''}
+function pitchLabel(midi){return `${['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'][midi%12]}${Math.floor(midi/12)-1}`}
 function renderIntervalHeatmap(){
   const root=$('intervalHeatmap');root.replaceChildren();
   const notes=Array.from({length:40},(_,i)=>40+i);
   if(!Object.keys(intervalHeatmap).length){const empty=document.createElement('div');empty.className='empty';empty.textContent='Answer some interval questions to populate this heatmap.';root.append(empty);return}
   const wrap=document.createElement('div');wrap.className='heatmap-wrap';
   const table=document.createElement('table');table.className='heatmap';table.setAttribute('aria-label','Average penalized response time by first and second note');
-  const thead=document.createElement('thead'),octaveRow=document.createElement('tr'),noteRow=document.createElement('tr'),corner=document.createElement('th');corner.className='corner';corner.rowSpan=2;corner.textContent='1st ↓';octaveRow.append(corner);
+  const thead=document.createElement('thead'),octaveRow=document.createElement('tr'),noteRow=document.createElement('tr'),corner=document.createElement('th'),letterCorner=document.createElement('th');corner.className='corner';corner.rowSpan=2;corner.textContent='1st ↓';letterCorner.className='corner row-head';letterCorner.rowSpan=2;letterCorner.textContent='Note';octaveRow.append(corner,letterCorner);
   const octaveGroups=[];for(const midi of notes){const octave=Math.floor(midi/12)-1,last=octaveGroups.at(-1);if(last&&last.octave===octave)last.count++;else octaveGroups.push({octave,count:1})}
   for(const group of octaveGroups){const th=document.createElement('th');th.className='octave-band';th.colSpan=group.count;th.textContent=`Octave ${group.octave}`;octaveRow.append(th)}
   for(const midi of notes){const th=document.createElement('th');th.scope='col';th.textContent=noteLabel(midi);if(midi%12===0)th.classList.add('octave-col-start');noteRow.append(th)}
   thead.append(octaveRow,noteRow);table.append(thead);const body=document.createElement('tbody');
-  for(const first of notes){const row=document.createElement('tr'),th=document.createElement('th');th.scope='row';th.className='row-head';th.textContent=noteLabel(first);if(first%12===0)row.classList.add('octave-row-start');row.append(th);
+  for(const first of notes){const row=document.createElement('tr');if(first%12===0)row.classList.add('octave-row-start');
+    if(first===notes[0]||first%12===0){const octave=Math.floor(first/12)-1,group=octaveGroups.find(x=>x.octave===octave),octaveTh=document.createElement('th');octaveTh.scope='rowgroup';octaveTh.rowSpan=group.count;octaveTh.className='octave-side';octaveTh.textContent=`Oct ${octave}`;row.append(octaveTh)}
+    const th=document.createElement('th');th.scope='row';th.className='row-head';th.textContent=noteLabel(first);row.append(th);
     for(const second of notes){const td=document.createElement('td'),cell=intervalHeatmap[`${first}:${second}`];
       if(second%12===0)td.classList.add('octave-col-start');
-      if(cell?.count){const avg=cell.weightedSeconds/cell.count;td.textContent=avg.toFixed(1);td.classList.add(avg<3?'heat-1':avg<5?'heat-2':avg<8?'heat-3':avg<12?'heat-4':'heat-5');td.title=`${noteLabel(first)} to ${noteLabel(second)}: ${avg.toFixed(1)} seconds average (${cell.count} ${cell.count===1?'answer':'answers'})`;td.setAttribute('aria-label',td.title)}
-      else{td.textContent='';td.setAttribute('aria-label',`${noteLabel(first)} to ${noteLabel(second)}: no answers yet`)}
+      if(cell?.count){const avg=cell.weightedSeconds/cell.count;td.classList.add(avg<3?'heat-1':avg<5?'heat-2':avg<8?'heat-3':avg<12?'heat-4':'heat-5');td.title=`${pitchLabel(first)}-${pitchLabel(second)}: ${avg.toFixed(1)} s average (${cell.count} ${cell.count===1?'answer':'answers'})`;td.setAttribute('aria-label',td.title)}
+      else{td.setAttribute('aria-label',`${pitchLabel(first)}-${pitchLabel(second)}: no answers yet`)}
       row.append(td)
     }
     body.append(row)
