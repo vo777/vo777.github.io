@@ -1,5 +1,6 @@
 <!doctype html>
 <html lang="en">
+<!-- Connectivity check from alternate workstation; no behavior change. -->
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
@@ -178,7 +179,8 @@
     </div>
     <div class="card">
       <h2>Intervals (semitones)</h2>
-      <p>Choose distances to practice. Each selected distance is asked both up and down.</p>
+      <p>Choose distances and the allowed direction for the second note.</p>
+      <div class="row"><div><label for="intervalDirection">Interval direction</label><p>Control whether the second note is higher, lower, or either.</p></div><select id="intervalDirection"><option value="up">Up only (higher)</option><option value="down">Down only (lower)</option><option value="both">Both</option></select></div>
       <div class="choice-grid interval-grid" id="intervalChoices"></div>
       <div class="hint" id="intervalHint"></div>
     </div>
@@ -202,7 +204,7 @@
     <div class="card"><h2>Items to revisit</h2><p>Items with the most wrong guesses appear first.</p><div id="weakItems" class="weak-list"></div></div>
   </section>
 </main>
-<footer>Sounds are generated in your browser · Practice history stays on this device <span>v1.0.16</span></footer>
+<footer>Sounds are generated in your browser · Practice history stays on this device <span>v1.0.18</span></footer>
 <script>
 'use strict';
 const $=id=>document.getElementById(id);
@@ -220,7 +222,7 @@ const scaleDefs={major:{label:'major',steps:[0,2,4,5,7,9,11]},minor:{label:'natu
 const degreeNames=['1st','2nd','3rd','4th','5th','6th','7th'];
 const noteNames=['C','C♯','D','D♯','E','F','F♯','G','G♯','A','A♯','B'];
 const settingsKey='earTrainer.settings.v1',statsKey='earTrainer.stats.v1',heatKey='earTrainer.intervalHeatmap.v1';
-const defaults=()=>({adaptive:true,autoNext:true,scale:'major',scaleSpan:'octave',scaleSteps:[1,4,7],intervalSteps:Array.from({length:12},(_,i)=>i+1),chords:['major','minor','power','seventh']});
+const defaults=()=>({adaptive:true,autoNext:true,scale:'major',scaleSpan:'octave',scaleSteps:[1,4,7],intervalSteps:Array.from({length:12},(_,i)=>i+1),intervalDirection:'both',chords:['major','minor','power','seventh']});
 function load(key,fallback){try{const value=JSON.parse(localStorage.getItem(key));return value??fallback}catch{return fallback}}
 const savedPrefs=load(settingsKey,{});
 let prefs={...defaults(),...savedPrefs};
@@ -237,6 +239,7 @@ if(Array.isArray(savedPrefs.scaleSteps)){
 }
 delete prefs.intervalMax;
 if(!Array.isArray(prefs.chords))prefs.chords=defaults().chords;
+if(!['up','down','both'].includes(prefs.intervalDirection))prefs.intervalDirection='both';
 let stats=load(statsKey,{});
 let intervalHeatmap=load(heatKey,{});
 let mode='intervals',current=null,firstWrong=0,rootWrong=0,typeWrong=0,rootDone=false,typeDone=false,playToken=0,audio=null,advanceTimer=null;
@@ -305,8 +308,9 @@ function pickWeighted(items,skill,idFn,weightFn=null){
 }
 function noteMidi(pc,octave=4){return 12*(octave+1)+pc}
 function randomMidi(){return noteMidi(Math.floor(Math.random()*12),3+Math.floor(Math.random()*2))}
-function intervalItems(){const arr=[];for(const d of prefs.intervalSteps)for(const dir of [-1,1])arr.push({d,dir,id:`${dir}:${d}`});return arr}
-function intervalPairs(){const arr=[];for(const d of prefs.intervalSteps)for(const dir of [-1,1]){const low=40+(dir<0?d:0),high=79-(dir>0?d:0);for(let base=low;base<=high;base++)arr.push({d,dir,base,id:`${dir}:${d}:${base}`})}return arr}
+function intervalDirections(){return prefs.intervalDirection==='up'?[1]:prefs.intervalDirection==='down'?[-1]:[-1,1]}
+function intervalItems(){const arr=[];for(const d of prefs.intervalSteps)for(const dir of intervalDirections())arr.push({d,dir,id:`${dir}:${d}`});return arr}
+function intervalPairs(){const arr=[];for(const d of prefs.intervalSteps)for(const dir of intervalDirections()){const low=40+(dir<0?d:0),high=79-(dir>0?d:0);for(let base=low;base<=high;base++)arr.push({d,dir,base,id:`${dir}:${d}:${base}`})}return arr}
 function intervalPairFocus(q){const cell=intervalHeatmap[`${q.base}:${q.base+q.dir*q.d}`];if(!cell?.count)return 5;return 1+(cell.weightedSeconds/cell.count)/4+3/Math.sqrt(cell.count+1)}
 function chordItems(){return prefs.chords.map(type=>({type,id:type}))}
 function scaleDegreeCount(){return prefs.scaleSpan==='fifth'?5:7}
@@ -332,7 +336,7 @@ function setupQuestion(){
   }
   firstWrong=0;rootWrong=0;typeWrong=0;rootDone=false;typeDone=false;rootSelected=null;roundStarted=performance.now();
   $('question').textContent=mode==='intervals'?'How far did the second note move?':mode==='chords'?'Which chord quality did you hear?':mode==='steps'?'Which scale degree was the final note?':'Identify both the root degree and chord quality.';
-  $('prompt').textContent=mode==='intervals'?'Choose the semitone distance and direction.':mode==='chords'?'Listen to the whole chord, then name its quality.':mode==='steps'?`Listen to the ${scale().label} scale, then identify the separate note.`:`Listen to the ${scale().label} scale, then the chord. Identify its root and quality.`;
+  $('prompt').textContent=mode==='intervals'?(prefs.intervalDirection==='both'?'Choose the semitone distance and direction.':'Choose the semitone distance.') :mode==='chords'?'Listen to the whole chord, then name its quality.':mode==='steps'?`Listen to the ${scale().label} scale, then identify the separate note.`:`Listen to the ${scale().label} scale, then the chord. Identify its root and quality.`;
   $('replay').hidden=false;$('next').textContent='Next';$('next').classList.remove('primary');$('next').classList.add('subtle');$('next').disabled=true;
   $('feedback').textContent='';$('feedback').className='';renderAnswers();playQuestion(current);
 }
@@ -363,7 +367,8 @@ function finishSingle(skill,item,misses,answerLabel){
 }
 function intervalAnswer(q){
   const root=$('answerArea');root.replaceChildren();
-  for(const [dir,label] of [[-1,'Down'],[1,'Up']]){
+  for(const dir of intervalDirections()){
+    const label=dir>0?'Up':'Down';
     const group=document.createElement('div');group.className='answer-set '+(dir>0?'up':'down');
     const h=document.createElement('h3');h.textContent=label;group.append(h);
     const grid=document.createElement('div');grid.className='answer-grid';
@@ -450,6 +455,7 @@ function showMode(nextMode){
 function renderSettings(){
   $('adaptive').checked=!!prefs.adaptive;$('autoNext').checked=!!prefs.autoNext;
   $('scale').value=prefs.scale;$('scaleSpan').value=prefs.scaleSpan;
+  $('intervalDirection').value=prefs.intervalDirection;
   const steps=$('scaleStepChoices');steps.replaceChildren();
   for(let n=1;n<=7;n++){
     const label=document.createElement('label'),input=document.createElement('input');
@@ -477,7 +483,7 @@ function renderSettings(){
     });
     label.append(input,document.createTextNode(String(n)));intervals.append(label);
   }
-  $('intervalHint').textContent=`${prefs.intervalSteps.length} ${prefs.intervalSteps.length===1?'distance':'distances'} selected · up and down.`;
+  $('intervalHint').textContent=`${prefs.intervalSteps.length} ${prefs.intervalSteps.length===1?'distance':'distances'} selected · ${prefs.intervalDirection==='both'?'up and down':prefs.intervalDirection+' only'}.`;
   const root=$('chordChoices');root.replaceChildren();
   for(const [id,def] of Object.entries(chordDefs)){
     const label=document.createElement('label'),input=document.createElement('input');input.type='checkbox';input.checked=prefs.chords.includes(id);input.value=id;
@@ -548,6 +554,7 @@ $('replay').addEventListener('click',()=>playCurrent());
 $('adaptive').addEventListener('change',e=>{prefs.adaptive=e.target.checked;persistSettings();$('adaptiveBadge').textContent=prefs.adaptive?'Adaptive focus on':'Adaptive focus off'});
 $('autoNext').addEventListener('change',e=>{prefs.autoNext=e.target.checked;persistSettings();if(!prefs.autoNext)clearTimeout(advanceTimer)});
 $('scale').addEventListener('change',e=>{prefs.scale=e.target.value;persistSettings()});
+$('intervalDirection').addEventListener('change',e=>{prefs.intervalDirection=e.target.value;persistSettings();renderSettings()});
 $('scaleSpan').addEventListener('change',e=>{
   const next=e.target.value;
   if(next==='fifth'&&!prefs.scaleSteps.some(n=>n<=5)){

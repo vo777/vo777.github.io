@@ -1,4 +1,4 @@
-const CACHE_NAME='eartrainer-v1.0.16';
+const CACHE_NAME='eartrainer-v1.0.18';
 const FILES=['./','./index.html','./manifest.webmanifest','./icon.svg'];
 self.addEventListener('install',event=>event.waitUntil((async()=>{
   const cache=await caches.open(CACHE_NAME);
